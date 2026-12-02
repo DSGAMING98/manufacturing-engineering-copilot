@@ -1,10 +1,13 @@
 'use strict';
 const Engine = (function createEngine(){
+  const extras = typeof GeometryExtras !== 'undefined' ? GeometryExtras : require('./geometry-extras.js');
   const specs={
+    ...extras.specs,
     shaft:{title:"Stepped shaft",fields:[["d1","Large diameter"],["d2","Small diameter"],["l1","Large section length"],["l2","Small section length"],["r","Shoulder fillet radius"]],sample:{d1:40,d2:24,l1:45,l2:60,r:0}},
     bracket:{title:"Solid L bracket",fields:[["a","Base leg length"],["b","Vertical leg height"],["w","Width"],["t","Wall thickness"],["r","Inside corner radius"]],sample:{a:75,b:65,w:40,t:8,r:0}}
   };
   function validate(kind,p){
+    if(Object.hasOwn(extras.specs,kind))return extras.validate(kind,p);
     if(!Object.hasOwn(specs,kind))throw Error("Unsupported geometry. Choose a stepped shaft or solid L bracket.");
     const q={};for(const [key,label] of specs[kind].fields){const val=p[key];if((typeof val!=="string"&&typeof val!=="number")||String(val).trim()==="")throw Error(label+" is missing.");const n=Number(val);if(!Number.isFinite(n)||n>10000||n<(key==="r"?0:0.01))throw Error(label+" must be a valid millimetre value (positive except radius).");q[key]=n;}
     if(kind==="shaft"&&(q.d1<=q.d2||q.r>=Math.min((q.d1-q.d2)/2,q.l2)))throw Error("Large diameter must exceed small diameter; radius must be smaller than the shoulder step and small-section length.");
@@ -12,6 +15,7 @@ const Engine = (function createEngine(){
     return q;
   }
   function review(kind,input,material,load){
+    if(Object.hasOwn(extras.specs,kind))return extras.review(kind,input,material,load);
     const p=validate(kind,input), findings=[], proposed={...p};
     if(p.r===0){
       const radius=kind==="shaft"?Math.min((p.d1-p.d2)/2,p.l2)/4:Math.min(p.t/2,(p.a-p.t)/4,(p.b-p.t)/4);
@@ -24,6 +28,7 @@ const Engine = (function createEngine(){
     return {original:p,proposed,findings,changed:proposed.r!==p.r};
   }
   function mesh(kind,input){
+    if(Object.hasOwn(extras.specs,kind))return extras.mesh(kind,input);
     const p=validate(kind,input), v=[],f=[],hot=[];
     const face=(a,b,c,h=false)=>{f.push([a,b,c]);hot.push(h)};
     if(kind==="shaft"){
@@ -53,6 +58,6 @@ const Engine = (function createEngine(){
     return {v,f,hot};
   }
   function obj(m){return "# MFG Copilot visualization mesh; units mm; not validated for manufacturing\n"+m.v.map(v=>"v "+v.join(" ")).join("\n")+"\n"+m.f.map(f=>"f "+f.map(i=>i+1).join(" ")).join("\n")+"\n";}
-  return {specs,validate,review,mesh,obj};
+  return {specs,validate,review,mesh,obj,stl:extras.stl,stats:extras.stats};
 })();
 if(typeof module!=='undefined')module.exports=Engine;

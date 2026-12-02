@@ -12,3 +12,7 @@ class DrawingVisionTests(unittest.TestCase):
             check_image("data:image/png;base64,aGVsbG8=")
     def test_unsupported_list(self):
         self.assertEqual(clean_result({"family":[]})["family"],"unsupported")
+
+    def test_new_families(self):
+        for family, key in [('shaft3','d3'),('sleeve','od')]:
+            self.assertEqual(clean_result({'family':family,'dimensions_mm':{key:25}})['dimensions_mm'][key],25)
