@@ -56,8 +56,8 @@ function handleAgent(result){
 }
 let ocrBusy=false,ocrLib=null;
 function localReview(text,mode='local_text_rules'){
- const previous=['local_text_rules','local_ocr'].includes(agentState.mode)&&!['unrelated','unclear','needs_input'].includes(agentState.status)?agentState:{};
- const result=Agent.local(text,previous);result.mode=mode;handleAgent(result);
+ const previous=['local_text_rules','local_ocr','vision_llm'].includes(agentState.mode)&&!['unrelated','unclear','needs_input'].includes(agentState.status)?agentState:{};
+ const result=mode==='local_ocr'?Agent.local(Agent.normalizeOCR(text)):Agent.clarification(text,previous);result.mode=mode;handleAgent(result);
 }
 function displayQuick(result){
  $('quickReview').hidden=true;
@@ -70,7 +70,22 @@ function displayQuick(result){
    $('quickTitle').textContent='Complex engineering review';$('quickValues').textContent='A faithful full 3D reconstruction is unavailable. Review potential concerns and missing specifications without fabricating geometry.';$('quickGenerate').textContent='View engineering analysis →';$('quickReview').hidden=false;
  }
 }
-$('quickGenerate').onclick=()=>{$('confirm').checked=true;$('analyze').click();};
+function generateFromReview(){
+ if(!agentState||agentState.status!=='ready_for_confirmation'||!Object.hasOwn(Engine.specs,agentState.family))return false;
+ try{Engine.validate(agentState.family,agentState.dimensions_mm);}catch(e){$('agentStatus').textContent=e.message;return false;}
+ agentGeneration++;$('confirm').checked=true;$('analyze').disabled=false;$('analyze').click();
+ return !!report&&!!models;
+}
+$('quickGenerate').onclick=()=>{if(agentState.status==='ready_for_confirmation'){generateFromReview();return;}$('confirm').checked=true;$('analyze').click();};
+$('drawingGenerate').onclick=()=>{
+ const text=$('agentText').value.trim();
+ if(text){agentGeneration++;bubble(text,'user');$('agentText').value='';localReview(text);}
+ if(generateFromReview())return;
+ if(agentState.status==='unsupported_geometry'){ $('agentStatus').textContent='This component is not supported for full 3D reconstruction. Select a supported isolated feature or provide a supported geometry description.';return;}
+ $('agentStatus').textContent='Provide or correct the required component labels, then generate 3D analysis. No drawing dimensions will be invented.';
+ $('agentText').focus();
+};
+
 function loadOCR(){
  if(window.Tesseract)return Promise.resolve(window.Tesseract);
  if(!ocrLib)ocrLib=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.crossOrigin='anonymous';s.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(Error('OCR library unavailable'));s.onerror=()=>reject(Error('OCR engine could not be downloaded'));document.head.append(s);}).catch(e=>{ocrLib=null;throw e;});
@@ -78,18 +93,18 @@ function loadOCR(){
 }
 async function readOCR(){
  if(!image||ocrBusy)return;
- const source=image,revision=uploadRevision;ocrBusy=true;$('ocrRead').disabled=true;$('agentStatus').textContent='Reading labels locally (OCR engine may download on first use)…';let worker;
- try{const T=await loadOCR();worker=await T.createWorker('eng',1,{logger:m=>{if(revision===uploadRevision)$('agentStatus').textContent='OCR: '+m.status+' '+(Number.isFinite(m.progress)?Math.round(m.progress*100)+'%':'');}});
- const prepared=await prepareForVision(source);const result=await worker.recognize(prepared);if(revision!==uploadRevision)return;const raw=String(result.data.text||'').trim().slice(0,6000);
+ const source=image,revision=uploadRevision,generation=agentGeneration;ocrBusy=true;$('ocrRead').disabled=true;$('agentStatus').textContent='Reading labels locally (OCR engine may download on first use)…';let worker;
+ try{const T=await loadOCR();worker=await T.createWorker('eng',1,{logger:m=>{if(revision===uploadRevision&&generation===agentGeneration)$('agentStatus').textContent='OCR: '+m.status+' '+(Number.isFinite(m.progress)?Math.round(m.progress*100)+'%':'');}});
+ const prepared=await prepareForVision(source);const result=await worker.recognize(prepared);if(revision!==uploadRevision||generation!==agentGeneration)return;const raw=String(result.data.text||'').trim().slice(0,6000);
  $('ocrText').value=raw;$('ocrDetails').open=true;
  if(!raw){bubble('I could not read any reliable text labels. Please upload a clearer drawing or explain the engineering component in text. I cannot classify image contents with OCR alone.');$('agentStatus').textContent='No readable labels. No model generated.';return;}
  resetAgent();bubble('OCR extracted text. Handwriting and dimension recognition may contain errors; check the editable transcription.');localReview(raw,'local_ocr');
  if(agentState.status==='unrelated'||agentState.status==='unclear'){$('agentStatus').textContent='OCR alone cannot determine whether the image is unrelated. Upload a clearer drawing or describe it in text.';}
- }catch(e){if(revision===uploadRevision){bubble('Local OCR could not complete: '+e.message+'. You can describe the component or try the complete 3D demo.');$('agentStatus').textContent='OCR unavailable; no image interpretation claimed.';}}finally{if(worker)await worker.terminate().catch(()=>{});ocrBusy=false;$('ocrRead').disabled=false;if(revision!==uploadRevision&&image)readOCR();}
+ }catch(e){if(revision===uploadRevision&&generation===agentGeneration){bubble('Local OCR could not complete: '+e.message+'. You can describe the component or try the complete 3D demo.');$('agentStatus').textContent='OCR unavailable; no image interpretation claimed.';}}finally{if(worker)await worker.terminate().catch(()=>{});ocrBusy=false;$('ocrRead').disabled=false;if(revision!==uploadRevision&&image)readOCR();}
 }
 $('ocrRead').onclick=readOCR;
 $('ocrUse').onclick=()=>{resetAgent();const text=$('ocrText').value.trim();if(text){bubble(text,'user');localReview(text,'local_ocr');}};
-$('agentSend').onclick=()=>{const text=$('agentText').value.trim();if(!text){if(image)readOCR();else $('agentStatus').textContent='Upload a drawing or describe it in text.';return;}bubble(text,'user');$('agentText').value='';localReview(text);};
+$('agentSend').onclick=()=>{const text=$('agentText').value.trim();if(!text){if(image)readOCR();else $('agentStatus').textContent='Upload a drawing or describe it in text.';return;}bubble(text,'user');$('agentText').value='';agentGeneration++;localReview(text);};
 $('agentLocal').onclick=()=>$('agentSend').click();
 $('extract').onclick=async()=>{
  if(agentBusy)return;const source=image,text=$('agentText').value.trim(),key=$('token').value.trim();if(!source&&!text){$('aiStatus').textContent='Upload a drawing or describe it first.';return;}if(!key||!$('consent').checked){$('aiStatus').textContent='Enter your own API key and consent to external processing, or use free local review.';return;}
@@ -123,7 +138,7 @@ function showComparison(){
 $('analyze').onclick=()=>{try{if(!$('confirm').checked)throw Error('Confirm the geometry and dimensions before analysis.');walkStep=0;stopWalk();const kind=$('kind').value,material=$('material').value.trim(),load=$('load').value.trim(),notes=$('notes').value.trim();
   if(kind==='other'){models=null;report={family:'unsupported',material,load,notes,scope:'Notes-only completeness checklist. No geometry inferred and no design-specific risk conclusions.',findings:[{title:'Complex or unsupported geometry',risk:'A complete model cannot be established from the supported component templates.',action:'Obtain dimensioned orthographic and section views or native CAD; identify threads, keyways, holes, fits and interfaces.'},{title:'Engineering evidence required',risk:'Safety and failure mechanisms cannot be established from notes alone.',action:'Confirm materials, loads, tolerances, operating environment and inspection requirements with a qualified reviewer.'}]};$('geometryViews').hidden=true;$('delta').textContent='Notes-only engineering review';}
   else{const params=Object.fromEntries(Engine.specs[kind].fields.map(([k])=>[k,$('dim-'+k).value]));report={family:kind,units:'mm',material,load,notes,...Engine.review(kind,params,material,load),scope:'Geometric screening only; unvalidated correction. No physical simulation or safety approval.'};models=[Engine.mesh(kind,report.original),Engine.mesh(kind,report.proposed)];$('geometryViews').hidden=false;buildStudio();showComparison();}
-  if(agentEvidence){report.agent={mode:agentEvidence.mode,status:agentEvidence.status,observations:agentEvidence.observations||[],uncertainties:agentEvidence.uncertainties||[],findings:agentEvidence.findings||[]};for(const f of agentEvidence.findings||[])report.findings.push({title:(agentEvidence.mode==='vision_llm'?'AI hypothesis: ':'Engineering screening: ')+f.title,risk:f.risk,action:f.action});}report.walkthrough=models?studioStages:[];showFindings();$('error').textContent='';$('candidateError').textContent='';$('results').hidden=false;$('results').scrollIntoView({behavior:'smooth'});
+  if(agentEvidence){report.agent={mode:agentEvidence.mode,status:agentEvidence.status,observations:agentEvidence.observations||[],uncertainties:agentEvidence.uncertainties||[],findings:agentEvidence.findings||[]};for(const f of agentEvidence.findings||[])report.findings.push({title:(agentEvidence.mode==='vision_llm'?'AI hypothesis: ':'Engineering screening: ')+f.title,risk:f.risk,action:f.action});}report.source={type:image?'uploaded_drawing_with_label_review':'text_or_builtin_example',filename:image?image.name:null,interpretation:agentEvidence?.mode||'manual_geometry',dimensions_confirmed:true};report.walkthrough=models?studioStages:[];showFindings();$('error').textContent='';$('candidateError').textContent='';$('results').hidden=false;$('results').scrollIntoView({behavior:'smooth'});
 }catch(e){$('results').hidden=true;report=null;models=null;$('error').textContent=e.message;}};
 $('applyCandidate').onclick=()=>{if(!report||!models)return;try{const p=Engine.validate(report.family,{...report.proposed,r:$('candidate').value});const m=Engine.mesh(report.family,p);report.proposed=p;report.changed=p.r!==report.original.r;report.user_selected_candidate=true;models[1]=m;stopWalk();buildStudio();showComparison();$('candidateError').textContent='User-selected concept only. Not a validated recommendation.';}catch(e){$('candidateError').textContent=e.message;}};
 $('front').onclick=()=>{yaw=0;pitch=0;draw()};$('top').onclick=()=>{yaw=0;pitch=Math.PI/2;draw()};$('zoomIn').onclick=()=>{zoom=Math.min(3,zoom*1.2);draw()};$('zoomOut').onclick=()=>{zoom=Math.max(.4,zoom/1.2);draw()};$('wire').onclick=()=>{wireframe=!wireframe;$('wire').setAttribute('aria-pressed',String(wireframe));draw()};$('print').onclick=()=>window.print();
