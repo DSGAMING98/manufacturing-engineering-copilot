@@ -1,12 +1,14 @@
 'use strict';
 const Engine = (function createEngine(){
   const extras = typeof GeometryExtras !== 'undefined' ? GeometryExtras : require('./geometry-extras.js');
-  const specs={
+  const advanced = typeof AdvancedGeometry !== 'undefined' ? AdvancedGeometry : require('./advanced-geometry.js');
+  const specs={...advanced.specs,
     ...extras.specs,
     shaft:{title:"Stepped shaft",fields:[["d1","Large diameter"],["d2","Small diameter"],["l1","Large section length"],["l2","Small section length"],["r","Shoulder fillet radius"]],sample:{d1:40,d2:24,l1:45,l2:60,r:0}},
     bracket:{title:"Solid L bracket",fields:[["a","Base leg length"],["b","Vertical leg height"],["w","Width"],["t","Wall thickness"],["r","Inside corner radius"]],sample:{a:75,b:65,w:40,t:8,r:0}}
   };
   function validate(kind,p){
+    if(Object.hasOwn(advanced.specs,kind))return advanced.validate(kind,p);
     if(Object.hasOwn(extras.specs,kind))return extras.validate(kind,p);
     if(!Object.hasOwn(specs,kind))throw Error("Unsupported geometry. Choose a stepped shaft or solid L bracket.");
     const q={};for(const [key,label] of specs[kind].fields){const val=p[key];if((typeof val!=="string"&&typeof val!=="number")||String(val).trim()==="")throw Error(label+" is missing.");const n=Number(val);if(!Number.isFinite(n)||n>10000||n<(key==="r"?0:0.01))throw Error(label+" must be a valid millimetre value (positive except radius).");q[key]=n;}
@@ -15,6 +17,7 @@ const Engine = (function createEngine(){
     return q;
   }
   function review(kind,input,material,load){
+    if(Object.hasOwn(advanced.specs,kind))return advanced.review(kind,input,material,load);
     if(Object.hasOwn(extras.specs,kind))return extras.review(kind,input,material,load);
     const p=validate(kind,input), findings=[], proposed={...p};
     if(p.r===0){
@@ -28,6 +31,7 @@ const Engine = (function createEngine(){
     return {original:p,proposed,findings,changed:proposed.r!==p.r};
   }
   function mesh(kind,input){
+    if(Object.hasOwn(advanced.specs,kind))return advanced.mesh(kind,input);
     if(Object.hasOwn(extras.specs,kind))return extras.mesh(kind,input);
     const p=validate(kind,input), v=[],f=[],hot=[];
     const face=(a,b,c,h=false)=>{f.push([a,b,c]);hot.push(h)};

@@ -1,8 +1,14 @@
-# MFG Copilot 2.3
+# MFG Copilot 3.0
 
 **Agentic multimodal manufacturing engineering design review and 3D risk-mitigation research prototype.**
 
-[Engineering Agent 2.3](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+[Engineering Agent 3.0](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+
+### Complex geometry expansion (3.0)
+
+- Six supported families: adds five-section solid shafts and four-bolt flanged stepped sleeves with three internal bore sections, actual through bolt openings and separately generated feature corrections. Validated dimension constraints reject intersecting bolt holes and bore walls.
+- Independent external shoulder fillets, bore lead-in chamfers and bolt-hole edge breaks, with feature-specific highlighting, open cutaway visualization, and stage STL exports. Cutaway is an uncapped view, not an exported cut solid. No arbitrary assembly or structural simulation claim.
+- Local text and OCR-label workflow and optional external vision schema support new families; live LLM inference and real browser OCR remain unverified. Confirm actual drawing dimensions. Built-in complex examples include dimensioned sketches. The flange text route requires explicit four-hole confirmation.
 
 ### Upload-to-3D clarification fix (2.3)
 
