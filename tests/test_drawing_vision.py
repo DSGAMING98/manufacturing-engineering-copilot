@@ -1,0 +1,14 @@
+import unittest
+from api.drawing import clean_result, check_image
+
+class DrawingVisionTests(unittest.TestCase):
+    def test_unknown_family(self):
+        self.assertEqual(clean_result({"family":"pump","dimensions_mm":{"a":12}})["dimensions_mm"],{})
+    def test_unknown_dimensions(self):
+        result=clean_result({"family":"shaft","dimensions_mm":{"d1":40,"d2":"unknown","l1":True,"r":-1}})
+        self.assertEqual(result["dimensions_mm"],{"d1":40,"d2":None,"l1":None,"l2":None,"r":None})
+    def test_invalid_image(self):
+        with self.assertRaises(ValueError):
+            check_image("data:image/png;base64,aGVsbG8=")
+    def test_unsupported_list(self):
+        self.assertEqual(clean_result({"family":[]})["family"],"unsupported")

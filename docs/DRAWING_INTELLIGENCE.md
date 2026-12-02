@@ -1,0 +1,9 @@
+# Drawing Intelligence prototype
+
+CMTI-inspired research extension. It preserves the existing manufacturing copilot, models and paper. Visit /drawing-intelligence.
+
+- Supported: two-section solid stepped shafts and solid extruded L brackets without holes, slots, threads or keyways. All dimensions are confirmed by the engineer in mm. Upload previews are local until explicit AI consent.
+- Optional vision extraction: configure DRAWING_VISION_API_KEY, DRAWING_VISION_MODEL (a vision-capable OpenAI Chat Completions model supporting JSON mode), and DRAWING_ACCESS_CODE in Vercel, with a strong random access code and provider spend limits. Never commit secrets. Provider calls are disabled unless all three variables exist. No industrial/confidential uploads without authorization. Public users can use manual mode. The access code is a prototype gate, not an enterprise authentication/rate-limit system.
+- The deterministic review identifies sharp transitions and missing material/load specifications. Proposed radius is illustrative, not an optimized or verified design. No stress or factor-of-safety result, FEA, standards compliance, certification, or automatic production decisions are claimed.
+- Meshes use explicit vertices and triangles, not generated pictures. OBJ export is a visualization mesh, not STEP/parametric BREP. No pixel-derived dimensions are assumed. Single-view ambiguity and arbitrary drawings remain limitations.
+- To validate: run node tests/drawing-intelligence.test.cjs and python -m unittest discover -s tests -p test_drawing_vision.py. In a browser, load each sample, confirm dimensions, analyze, rotate, export, then modify inputs and verify stale results disappear. Check image upload, unsupported family and AI failure handling separately. Before industry use obtain independently annotated drawing corpus, evaluate dimension accuracy and abstention, validate correction geometry and run engineering review with appropriate FEA/standards.

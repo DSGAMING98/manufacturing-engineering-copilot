@@ -223,3 +223,8 @@ If these datasets are used in a paper, cite the original dataset records:
 
 Project code is released under the [MIT License](LICENSE). Dataset licenses and
 required attribution remain separate and are documented above.
+
+
+## Drawing Intelligence research workspace
+
+A bounded sketch-review and interactive 3D correction prototype: [open workspace](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) after deployment. See [scope, configuration and validation](docs/DRAWING_INTELLIGENCE.md).
