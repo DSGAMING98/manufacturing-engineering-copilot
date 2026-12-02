@@ -2,6 +2,7 @@
 const CorrectionStudio = (function createStudio(){
  function plan(report){
   if(!report||!report.original||!report.proposed)return [];
+  if(typeof AdvancedGeometry!=='undefined'&&Object.hasOwn(AdvancedGeometry.specs,report.family))return AdvancedGeometry.plan(report);
   const k=report.family,p=report.original,q=report.proposed,from=p.r,to=q.r,changed=from!==to,dual=k==="shaft3"||k==="sleeve",chamfer=k==="sleeve",term=chamfer?"45° chamfer":"fillet radius";
   const targets=k==="shaft3"?[{name:"Left shoulder",point:[p.l1,p.d1/2,0],span:Math.max((p.d2-p.d1)/2,from,to)},{name:"Right shoulder",point:[p.l1+p.l2,p.d3/2,0],span:Math.max((p.d2-p.d3)/2,from,to)}]:k==="sleeve"?[{name:"Left bore entrance",point:[0,p.id/2,0],span:Math.max((p.od-p.id)/2,from,to)},{name:"Right bore entrance",point:[p.length,p.id/2,0],span:Math.max((p.od-p.id)/2,from,to)}]:k==="shaft"?[{name:"Shoulder transition",point:[p.l1,p.d2/2,0],span:Math.max((p.d1-p.d2)/2,from,to)}]:[{name:"Inside corner",point:[p.t,p.t,0],span:Math.max(p.t,from,to)}];
   const stage=(title,why,action,check,left,right,active,mode)=>({title,why,action,check,left,right,active,mode,targets:active.map(i=>targets[i]),term});
@@ -19,6 +20,7 @@ const CorrectionStudio = (function createStudio(){
   return stages;
  }
  function mesh(stage,report,engine,extra){
+  if(stage.params){const m=AdvancedGeometry.mesh(report.family,report.original,stage.params),tags=new Set(stage.targets.flatMap(t=>t.tags||[]));return {...m,hot:m.tags.map(t=>tags.has(t))};}
   const p={...report.original,r:stage.left};
   const m=(report.family==="shaft3"||report.family==="sleeve")?extra.mesh(report.family,p,{left:stage.left,right:stage.right}):engine.mesh(report.family,p);
   const hot=m.f.map((f,i)=>{
@@ -29,6 +31,7 @@ const CorrectionStudio = (function createStudio(){
   return {...m,hot};
  }
  function facts(report,stage){
+  if(stage.params)return AdvancedGeometry.facts(report,stage);
   const p=report.original,k=report.family,a=[];
   if(k==="shaft"||k==="shaft3"){const d=k==="shaft"?p.d2:Math.min(p.d1,p.d3),D=k==="shaft"?p.d1:p.d2;a.push(["Smallest diameter",d+" mm"],["Diameter ratio D/d",(D/d).toFixed(3)],["Nominal minimum section", (Math.PI*d*d/4).toFixed(2)+" mm²"],["Radius / smallest diameter",(stage.left/d).toFixed(4)]);}
   if(k==="bracket")a.push(["Wall thickness",p.t+" mm"],["Width",p.w+" mm"],["Radius / thickness",(stage.left/p.t).toFixed(3)]);
