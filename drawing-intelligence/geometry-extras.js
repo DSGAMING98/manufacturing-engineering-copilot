@@ -20,8 +20,9 @@ const GeometryExtras = (function extras(){
     findings.push({title:"Verification required",risk:"Geometry screening only; no safety certification or simulation.",action:"Verify dimensions, interfaces, tolerances, applicable standards and manufacturing process with an engineer."});
     return {original:p,proposed,findings,changed:p.r!==proposed.r};
   }
-  function mesh(kind,input){
+  function mesh(kind,input,transitionOverrides=null){
     const p=validate(kind,input),v=[],f=[],hot=[],n=64;
+    const left=transitionOverrides?validate(kind,{...p,r:transitionOverrides.left}).r:p.r,right=transitionOverrides?validate(kind,{...p,r:transitionOverrides.right}).r:p.r;
     const face=(a,b,c,h=false)=>{f.push([a,b,c]);hot.push(h)};
     function rings(profile,closed){
       for(const [x,r] of profile)for(let i=0;i<n;i++){const angle=2*Math.PI*i/n;v.push([x,r*Math.cos(angle),r*Math.sin(angle)])}
@@ -30,20 +31,20 @@ const GeometryExtras = (function extras(){
       if(!closed){const start=v.push([profile[0][0],0,0])-1,end=v.push([profile[count-1][0],0,0])-1,k=(count-1)*n;for(let i=0;i<n;i++){face(start,(i+1)%n,i);face(end,k+i,k+(i+1)%n)}}
     }
     if(kind==="shaft3"){
-      const A=p.d1/2,B=p.d2/2,C=p.d3/2,X=p.l1,Y=X+p.l2,Z=Y+p.l3,R=p.r;
+      const A=p.d1/2,B=p.d2/2,C=p.d3/2,X=p.l1,Y=X+p.l2,Z=Y+p.l3;
       const profile=[[0,A]];
-      if(R){profile.push([X-R,A,1]);for(let i=1;i<=16;i++){const t=-Math.PI/2+i*Math.PI/32;profile.push([X-R+R*Math.cos(t),A+R+R*Math.sin(t),1])}}
+      if(left){const R=left;profile.push([X-R,A,1]);for(let i=1;i<=16;i++){const t=-Math.PI/2+i*Math.PI/32;profile.push([X-R+R*Math.cos(t),A+R+R*Math.sin(t),1])}}
       else profile.push([X,A,1]);
       profile.push([X,B,1],[Y,B,1]);
-      if(R){profile.push([Y,C+R,1]);for(let i=1;i<=16;i++){const t=Math.PI+i*Math.PI/32;profile.push([Y+R+R*Math.cos(t),C+R+R*Math.sin(t),1])}}
+      if(right){const R=right;profile.push([Y,C+R,1]);for(let i=1;i<=16;i++){const t=Math.PI+i*Math.PI/32;profile.push([Y+R+R*Math.cos(t),C+R+R*Math.sin(t),1])}}
       else profile.push([Y,C,1]);
       profile.push([Z,C]);rings(profile,false);
     }else{
-      const A=p.od/2,B=p.id/2,L=p.length,R=p.r;
-      const profile=[[0,A],[L,A],[L,B+R,1]];
-      if(R)profile.push([L-R,B,1],[R,B,1]);
-      else profile.push([0,B,1]);
-      if(R)profile.push([0,B+R,1]);
+      const A=p.od/2,B=p.id/2,L=p.length;
+      const profile=[[0,A],[L,A],[L,B+right,1]];
+      if(right)profile.push([L-right,B,1]);
+      profile.push([left,B,1]);
+      if(left)profile.push([0,B+left,1]);
       rings(profile,true);
     }
     return {v,f,hot};
