@@ -6,7 +6,7 @@ const sampleSketch={
  bracket:'<svg viewBox="0 0 420 210" xmlns="http://www.w3.org/2000/svg"><rect width="420" height="210" fill="#fff"/><g stroke="#28464f" fill="none" stroke-width="2"><path d="M85 35 H107 V155 H320 V175 H85 Z"/><path d="M55 35 V175 M50 35 H65 M50 175 H65 M85 192 H320 M85 187 V197 M320 187 V197 M150 120 L107 155" stroke="#b26c32"/></g><g font-size="14" fill="#28464f" font-family="monospace"><text x="20" y="105">65</text><text x="195" y="205">75</text><text x="150" y="115">R0</text><text x="135" y="45">t=8 mm</text><text x="135" y="65">width=40 mm</text><text x="135" y="22">SOLID L BRACKET</text></g></svg>'
 };
 function clearResult(){if(typeof stopWalk==='function')stopWalk();report=null;models=null;$('results').hidden=true;$('confirm').checked=false;$('error').textContent='';}
-function renderFields(values={}){const spec=Engine.specs[$('kind').value]||{fields:[]};$('fields').replaceChildren();for(const [k,label] of spec.fields){const wrap=document.createElement('div'),lab=document.createElement('label'),input=document.createElement('input');lab.textContent=label+' (mm)';lab.htmlFor='dim-'+k;input.id='dim-'+k;input.type='number';input.step='any';input.min=k==='r'?'0':'0.01';input.max='10000';input.value=values[k]??'';input.addEventListener('input',()=>{$('confirm').disabled=false;$('analyze').disabled=false;clearResult();});wrap.append(lab,input);$('fields').append(wrap);}clearResult();}
+function renderFields(values={}){const spec=Engine.specs[$('kind').value]||{fields:[]};$('fields').replaceChildren();for(const [k,label] of spec.fields){const wrap=document.createElement('div'),lab=document.createElement('label'),input=document.createElement('input');lab.textContent=label+' (mm)';lab.htmlFor='dim-'+k;input.id='dim-'+k;input.type='number';input.step='any';input.min=k==='r'?'0':'0.01';input.max='10000';input.value=values[k]??'';input.addEventListener('input',()=>{agentEvidence=null;$('confirm').disabled=false;$('analyze').disabled=false;clearResult();});wrap.append(lab,input);$('fields').append(wrap);}clearResult();}
 function removeImage(){if(typeof resetAgent==='function')resetAgent();$('confirm').disabled=false;$('analyze').disabled=false;uploadRevision++;$('openDrawing').disabled=true;$('fileInfo').textContent='';if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;image=null;$('observed').hidden=true;$('observed').textContent='';}
 function sample(kind){removeImage();$('image').value='';$('kind').value=kind;$('preview').innerHTML=sampleSketch[kind]||'<div>Illustrative '+Engine.specs[kind].title+' example. Dimensions are loaded below.</div>';$('notes').value='';$('material').value='';$('load').value='';renderFields(Engine.specs[kind].sample);$('error').textContent='Illustrative example loaded. Confirm the dimensions to run the review.';}
 $('sampleS').onclick=()=>sample('shaft');$('sampleB').onclick=()=>sample('bracket');$('sample3').onclick=()=>sample('shaft3');$('sampleSleeve').onclick=()=>sample('sleeve');$('kind').onchange=()=>{$('confirm').disabled=false;$('analyze').disabled=false;agentEvidence=null;renderFields();};
@@ -47,20 +47,20 @@ function handleAgent(result){
   agentState=result;agentEvidence=result;
   const messages=[result.message,...(result.observations||[]).map(x=>'Observed: '+x),...(result.uncertainties||[]).map(x=>'Uncertain: '+x),...(result.questions||[]).map(x=>'Question: '+x),...(result.findings||[]).map(x=>'Potential concern: '+x.title+' — '+x.risk+' | Next: '+x.action)].filter(Boolean);
   bubble(messages.join('\n\n')||'Review returned no usable information.');
-  if(result.status==='unrelated'||result.status==='unclear'||result.status==='needs_input'){ $('kind').value='other';renderFields();$('confirm').disabled=true;$('analyze').disabled=true;$('agentStatus').textContent='No model created. Provide a clearer drawing or a new text description.';return;}
+  if(result.status==='unrelated'||result.status==='unclear'||result.status==='needs_input'){agentEvidence=null; $('kind').value='other';renderFields();$('confirm').disabled=true;$('analyze').disabled=true;$('agentStatus').textContent='No model created. Provide a clearer drawing or a new text description.';return;}
   $('confirm').disabled=false;$('analyze').disabled=false;
-  if(Object.hasOwn(Engine.specs,result.family)){ $('kind').value=result.family;renderFields(result.dimensions_mm||{});$('material').value=result.material||'';$('load').value=result.load||'';$('notes').value=(result.observations||[]).join('\n');if(result.status!=='ready_for_confirmation'){ $('confirm').disabled=true;$('analyze').disabled=true;$('agentStatus').textContent='Answer the targeted questions in the chat or correct the confirmed fields in manual mode.';}else{$('agentStatus').textContent='Check the extracted dimensions below, then confirm and generate your 3D model.';}}
+  if(result.status!=='unsupported_geometry'&&Object.hasOwn(Engine.specs,result.family)){ $('kind').value=result.family;renderFields(result.dimensions_mm||{});$('material').value=result.material||'';$('load').value=result.load||'';$('notes').value=(result.observations||[]).join('\n');if(result.status!=='ready_for_confirmation'){ $('confirm').disabled=true;$('analyze').disabled=true;$('agentStatus').textContent='Answer the targeted questions in the chat or correct the confirmed fields in manual mode.';}else{$('agentStatus').textContent='Check the extracted dimensions below, then confirm and generate your 3D model.';}}
   else{ $('kind').value='other';renderFields();$('notes').value=(result.observations||[]).join('\n');$('agentStatus').textContent='Engineering review only. No faithful 3D reconstruction is available for this component.';}
 }
 fetch('/api/drawing').then(r=>r.json()).then(d=>{providerReady=!!d.enabled;$('agentMode').textContent=providerReady?'Vision AI available':'Local text mode · Vision not configured';$('aiStatus').textContent=providerReady?'Vision provider configured. Consent and access code required.':'Vision AI not configured. Text mode is rule-based and cannot read image labels.';}).catch(()=>{$('agentMode').textContent='Local text mode';$('aiStatus').textContent='Vision endpoint unavailable; use text or manual review.';});
-async function agentRequest(useImage){
+async function agentRequest(useImage,forceLocal=false){
  if(agentBusy)return;
  const text=$('agentText').value.trim(),source=useImage?image:null;
  if(useImage&&!source){$('agentStatus').textContent='Upload a drawing first.';return;}
  if(!source&&!text){$('agentStatus').textContent='Enter a description or clarification.';return;}
- if(source||providerReady){
+ if(!forceLocal&&(source||providerReady)){
   if(!providerReady){bubble('I cannot read this image because the vision provider is not configured. Describe the drawing in text, or enable the vision provider. No image classification has been attempted.');$('aiSettings').open=true;return;}
-  if(!$('consent').checked||!$('token').value){$('aiSettings').open=true;$('agentStatus').textContent='To use the external AI, provide the workspace access code and consent. Or use the local text example.';return;}
+  if(!$('consent').checked||!$('token').value){$('aiSettings').open=true;$('agentStatus').textContent='To use the external AI, provide the workspace access code and consent. Or choose Use local text mode.';return;}
   if(text)bubble(text,'user');else bubble('Review the uploaded drawing.','user');
   $('agentText').value='';agentBusy=true;const current=agentGeneration,revision=uploadRevision;$('agentSend').disabled=true;$('extract').disabled=true;$('agentStatus').textContent='Interpreting input…';
   try{let data=null;if(source){const prepared=await prepareForVision(source);data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(prepared);});}
@@ -71,7 +71,8 @@ async function agentRequest(useImage){
  }
  bubble(text,'user');$('agentText').value='';handleAgent(Agent.local(text,agentState.mode==='local_text_rules'?agentState:{}));
 }
-$('agentSend').onclick=()=>agentRequest(!!image&&(!agentState.mode||agentState.status==='unclear'||agentState.status==='unrelated')&&providerReady);
+$('agentSend').onclick=()=>agentRequest(!!image&&(!agentState.mode||agentState.status==='unclear'||agentState.status==='unrelated')&&(providerReady||!$('agentText').value.trim()));
+$('agentLocal').onclick=()=>agentRequest(false,true);
 $('extract').onclick=()=>agentRequest(true);
 $('agentDemo').onclick=()=>{if(agentBusy)return;resetAgent();$('agentText').value='two-section shaft; d1=40 mm; d2=24 mm; l1=45 mm; l2=60 mm; r=0 mm';const text=$('agentText').value;bubble(text,'user');$('agentText').value='';handleAgent(Agent.local(text));};
 $('agentReset').onclick=()=>{resetAgent();$('confirm').disabled=false;$('analyze').disabled=false;$('image').value='';loadDrawing(null);$('agentText').value='';};

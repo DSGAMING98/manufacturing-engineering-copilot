@@ -42,10 +42,10 @@ def clean_result(raw):
         return [s[:400] for s in v[:15] if isinstance(s, str)] if isinstance(v, list) else []
     status = raw.get("status")
     allowed = ("unrelated", "unclear", "clarification", "ready_for_confirmation", "unsupported_geometry")
-    if status not in allowed:
+    if not isinstance(status, str) or status not in allowed:
         status = "clarification" if family in FIELDS else "unsupported_geometry"
     questions = strings("questions")
-    if status in ("unrelated", "unclear"):
+    if status in ("unrelated", "unclear", "unsupported_geometry"):
         family, dims = "unsupported", {}
     elif family not in FIELDS:
         status = "unsupported_geometry" if status == "ready_for_confirmation" else status
@@ -116,7 +116,7 @@ class handler(BaseHTTPRequestHandler):
             if image is not None:
                 check_image(image)
         except (ValueError, TypeError, KeyError, UnicodeError):
-            return self.reply(400, {"error": "Invalid drawing image."})
+            return self.reply(400, {"error": "Invalid drawing or description."})
         parts = [{"type": "text", "text": json.dumps({"current_user_description": text, "provisional_previous_observations": context}, ensure_ascii=False)}]
         if image:
             parts.append({"type": "image_url", "image_url": {"url": image}})
