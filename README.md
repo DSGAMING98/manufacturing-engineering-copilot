@@ -7,7 +7,7 @@
 ### Demo-ready update (2.1)
 
 - No workspace access code or mandatory visible input form. Automatic browser OCR on image upload reads available text labels; users review the transcription before creating a 3D model. OCR uses pinned Tesseract.js CDN assets, is not a vision LLM, and has not been benchmarked on handwriting.
-- One-click three-section shaft demonstration, single confirmation action for supported geometry, and qualitative universal coupling screening with explicit missing data. Coupling full-assembly reconstruction is not implemented.
+- One-click three-section shaft demonstration, single confirmation action for supported geometry, and qualitative universal coupling screening with explicit missing data. The three-section example includes its labeled drawing. Coupling full-assembly reconstruction is not implemented.
 - Optional OpenAI vision LLM uses the caller’s own API key with consent; no shared credentials, no owner-paid public endpoint. No configured LLM or external provider test is claimed.
 
 ### What was introduced in 2.0
