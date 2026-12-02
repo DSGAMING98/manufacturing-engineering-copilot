@@ -1,4 +1,4 @@
-"""Optional authenticated image interpretation. Outputs unverified observations only."""
+"""Opt-in bring-your-own-key image interpretation. No shared owner key or access code."""
 import base64
 import binascii
 import hmac
@@ -22,7 +22,7 @@ sleeve = plain through-bore cylindrical sleeve: od outer diameter, id bore diame
 All dimensions explicitly specified in mm or converted from explicitly labeled units; use null if missing or ambiguous. Only use 0 if sharp/zero is explicitly confirmed. Use unsupported family if extra features exist or geometry is unclear. Do not generate code or CAD instructions. No final safety decisions. Prior context is only provisional information; never override current explicit corrections or fabricate labels."""
 
 def enabled():
-    return bool(os.getenv("DRAWING_VISION_API_KEY") and os.getenv("DRAWING_VISION_MODEL") and os.getenv("DRAWING_ACCESS_CODE"))
+    return False  # No shared billable credentials are exposed.
 
 def clean_result(raw):
     if not isinstance(raw, dict):
@@ -89,14 +89,16 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        self.reply(200, {"enabled": enabled(), "scope": "unverified extraction"})
+        self.reply(200, {"enabled": False, "byok": True, "scope": "unverified extraction"})
 
     def do_POST(self):
-        if not enabled():
-            return self.reply(503, {"error": "Vision provider not configured. Use manual mode."})
-        expected = ("Bearer " + os.environ["DRAWING_ACCESS_CODE"]).encode()
-        if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), expected):
-            return self.reply(401, {"error": "Invalid workspace access code."})
+        auth = self.headers.get("Authorization", "")
+        if not auth.startswith("Bearer "):
+            return self.reply(401, {"error": "Optional vision analysis requires your own provider API key."})
+        key = auth[7:]
+        if not re.fullmatch(r"sk-[A-Za-z0-9_-]{12,300}", key):
+            return self.reply(401, {"error": "Enter a valid OpenAI API key."})
+        # Never use a shared server credential; caller owns provider charges.
         if self.headers.get("Content-Type", "").split(";")[0].lower() != "application/json":
             return self.reply(415, {"error": "JSON required."})
         try:
@@ -120,12 +122,16 @@ class handler(BaseHTTPRequestHandler):
         parts = [{"type": "text", "text": json.dumps({"current_user_description": text, "provisional_previous_observations": context}, ensure_ascii=False)}]
         if image:
             parts.append({"type": "image_url", "image_url": {"url": image}})
-        body = {"model": os.environ["DRAWING_VISION_MODEL"], "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": parts}], "response_format": {"type": "json_object"}, "max_tokens": 2300}
-        request = urllib.request.Request("https://api.openai.com/v1/chat/completions", data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + os.environ["DRAWING_VISION_API_KEY"], "Content-Type": "application/json"}, method="POST")
+        body = {"model": "gpt-4.1-mini", "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": parts}], "response_format": {"type": "json_object"}, "max_tokens": 2300}
+        request = urllib.request.Request("https://api.openai.com/v1/chat/completions", data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"}, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=22) as resp:
                 result = json.loads(resp.read(131072))
             extracted = clean_result(json.loads(result["choices"][0]["message"]["content"]))
+        except urllib.error.HTTPError as exc:
+            if exc.code in (401, 403, 429):
+                return self.reply(502, {"error": "Provider rejected credentials or quota; check your provider account."})
+            return self.reply(502, {"error": "Vision provider request failed."})
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             return self.reply(502, {"error": "Vision provider could not return usable observations. Use manual mode."})
         return self.reply(200, extracted)

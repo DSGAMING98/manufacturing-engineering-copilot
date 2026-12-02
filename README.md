@@ -1,13 +1,19 @@
-# MFG Copilot 2.0
+# MFG Copilot 2.1
 
 **Agentic multimodal manufacturing engineering design review and 3D risk-mitigation research prototype.**
 
 [Engineering Agent 2.0](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
 
-### What's new in 2.0
+### Demo-ready update (2.1)
+
+- No workspace access code or mandatory visible input form. Automatic browser OCR on image upload reads available text labels; users review the transcription before creating a 3D model. OCR uses pinned Tesseract.js CDN assets, is not a vision LLM, and has not been benchmarked on handwriting.
+- One-click three-section shaft demonstration, single confirmation action for supported geometry, and qualitative universal coupling screening with explicit missing data. Coupling full-assembly reconstruction is not implemented.
+- Optional OpenAI vision LLM uses the caller’s own API key with consent; no shared credentials, no owner-paid public endpoint. No configured LLM or external provider test is claimed.
+
+### What was introduced in 2.0
 
 - Drawing or text input, local image preview up to 40 MiB, explicit external-processing consent.
-- Configurable vision-language model for drawing interpretation, moderately messy handwriting (not yet benchmarked), input scope classification, targeted clarification and qualitative engineering hypotheses. **The deployed LLM requires provider configuration; local mode cannot read images.**
+- Configurable vision-language model for drawing interpretation, moderately messy handwriting (not yet benchmarked), input scope classification, targeted clarification and qualitative engineering hypotheses. **External vision requires the caller’s API key. Browser OCR is separate and does not understand geometry.**
 - Rule-based text fallback accepts explicitly labeled dimensions, asks for missing labels, and distinguishes supported geometry from other engineering topics. It is not an LLM.
 - User-confirmed geometry generates rotatable 3D meshes for four supported component families; a four-stage correction walkthrough highlights the original transition, concept modification and required verification.
 - OBJ/STL export, before/after comparison, JSON and printable engineering reports. Complex or unrelated inputs never receive invented geometry.
