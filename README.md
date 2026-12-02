@@ -1,8 +1,14 @@
-# MFG Copilot 2.1
+# MFG Copilot 2.2
 
 **Agentic multimodal manufacturing engineering design review and 3D risk-mitigation research prototype.**
 
-[Engineering Agent 2.0](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+[Engineering Agent 2.2](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+
+### 3D correction studio (2.2)
+
+- Five to seven evidence-based stages depending on geometry and whether modification is justified. Dual-shoulder shafts and sleeves have separately generated left/right intermediate meshes; single-transition parts have an intermediate and final candidate.
+- Each stage includes geometric callouts, focus mode, engineering rationale, proposed dimension changes, local geometric ratios, verification requirements, and individual STL export. Original and final comparison remains available.
+- This is geometric design screening, not FEA, a validated repair procedure, or a safety determination. The full vision LLM still requires a caller-owned key; arbitrary assemblies are not reconstructed.
 
 ### Demo-ready update (2.1)
 
