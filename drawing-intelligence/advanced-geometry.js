@@ -17,6 +17,7 @@ const AdvancedGeometry=(function advanced(){
   const L=p.ft+p.l1+p.l2,fr=p.fd/2,body=p.d1/2,nose=p.d2/2,core=body+p.r,bc=p.pcd/2,h=p.hd/2+p.hc;
   if(!(fr>body&&body>nose))throw Error("Flange diameter must exceed body diameter, which must exceed nose diameter.");
   if(p.bl1+p.bl2>=L)throw Error("Bore segment lengths leave no rear bore.");
+  if(p.b1===p.b2||p.b2===p.b3)throw Error("Adjacent bore diameters must differ for this stepped-bore family; use a plain sleeve for a uniform bore.");
   const outer=[[0,p.ft,fr],[p.ft,p.ft+p.l1,body],[p.ft+p.l1,L,nose]],inner=[[0,p.bl1,p.b1/2],[p.bl1,p.bl1+p.bl2,p.b2/2],[p.bl1+p.bl2,L,p.b3/2]];
   for(const [a,b,R] of outer)for(const [c,d,r] of inner)if(Math.min(b,d)>Math.max(a,c)&&R<=r)throw Error("Bore intersects the exterior. Check axial bore positions and wall thickness.");
   const lim=limits(k,p);for(const q of ["r","c","hc"])if(p[q]>0&&p[q]>=lim[q])throw Error(q+" exceeds available geometric clearance.");

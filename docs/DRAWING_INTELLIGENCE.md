@@ -29,3 +29,5 @@ Upload an image, then inspect extracted labels or enter a complete supported com
 
 ## 3.0 complex geometry
 New families `shaft5` and `flange` use `advanced-geometry.js`. Five-section shaft: d1..d5, l1..l5, r. Flanged sleeve: fd, ft, d1, l1, d2, l2, b1, b2, b3, bl1, bl2, pcd, hd, r, c, hc; all explicit mm labels. Four equally spaced axial bolt holes; front/middle/rear bore lengths are bl1, bl2 and remaining overall length. Sector triangulation creates real openings and a connected surface, not painted circles. Geometric candidates modify external fillets, bore chamfers and bolt-hole chamfers independently. Some geometrically feasible flange configurations outside the sector constraints are rejected deliberately. Open cutaway clips display triangles only; STL exports remain complete meshes. This is not universal CAD or FEA.
+
+The flange local text route requires explicit four-hole confirmation (e.g. `four-bolt flanged stepped sleeve`). Adjacent bore diameters must differ. Built-in complex demonstrations include dimensioned SVG sketches.
