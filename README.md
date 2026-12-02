@@ -1,8 +1,12 @@
-# MFG Copilot 2.2
+# MFG Copilot 2.3
 
 **Agentic multimodal manufacturing engineering design review and 3D risk-mitigation research prototype.**
 
-[Engineering Agent 2.2](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+[Engineering Agent 2.3](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+
+### Upload-to-3D clarification fix (2.3)
+
+- Uploaded drawings retain their preview while confirmed text labels generate the same staged correction studio as built-in examples. Complete descriptions replace uncertain OCR history; explicit partial dimension corrections replace corresponding earlier values. Stale OCR cannot overwrite a newer user clarification. A direct Generate 3D analysis action confirms the reviewed labels and runs the existing geometry engine. Reports identify uploaded-drawing provenance. Supported families remain limited; OCR is not a multimodal LLM, and unsupported assemblies are not fabricated.
 
 ### 3D correction studio (2.2)
 

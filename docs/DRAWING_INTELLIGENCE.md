@@ -22,3 +22,7 @@ Supersedes the old workspace access code instructions. No code is required. Uplo
 
 ## 2.2 correction studio
 Each stage is a real parametric mesh (no image morph). For a three-section shaft or sleeve, stage A changes only the first transition, then stage B changes only the second. The intermediate single-feature candidate is generated at the midpoint radius. Geometric markers are not stress measurements. Each stage can be rotated, focused and exported as STL. Ratio and nominal section calculations are geometric facts only. No physical repair procedure or FEA is claimed.
+
+## 2.3 upload-to-3D correction
+
+Upload an image, then inspect extracted labels or enter a complete supported component description. Click Generate 3D analysis from drawing / clarification. The user's complete explicit description supersedes uncertain OCR history. Partial explicitly labeled corrections replace earlier values for the same family. Unknown/unsupported geometry still abstains. The original upload remains visible, and report JSON identifies the source. This flow is label-confirmed parametric reconstruction, not autonomous image understanding.

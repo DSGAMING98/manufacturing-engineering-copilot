@@ -17,16 +17,48 @@ const Agent = (function createAgent(){
   const family=found[0],spec=families[family],dimensions={};
   for(const key of spec.keys){const pattern=new RegExp("(?:^|[^a-zA-Z0-9_])"+key+"\\s*[:=]\\s*(\\d+(?:\\.\\d+)?)\\s*mm\\b","gi");const vals=[...combined.matchAll(pattern)].map(x=>Number(x[1]));if(vals.length&&vals.every(v=>v===vals[0])&&Number.isFinite(vals[0])&&vals[0]<=10000&&(key==="r"?vals[0]>=0:vals[0]>0))dimensions[key]=vals[0];else dimensions[key]=null;}
   const missing=spec.keys.filter(k=>dimensions[k]===null);
-  const material=(combined.match(/(?:^|\n|;)\s*material\s*[:=]\s*([^\n;]{1,200})/i)||[])[1]||"";
+  const material=(combined.match(/(?:^|\n|;)\s*material\s*[:=]\s*([^\n;]{1,200})/i)||combined.match(/\bmade\s+of\s+([^.;\n]{1,200})/i)||[])[1]||"";
   const load=(combined.match(/(?:^|\n|;)\s*(?:load|loading)\s*[:=]\s*([^\n;]{1,500})/i)||[])[1]||"";
   const questions=missing.map(k=>"Provide "+labelMap[k]+" in mm.");
   return {...base,family,dimensions_mm:dimensions,material,load,observations:[spec.title+" explicitly described"],status:missing.length?"clarification":"ready_for_confirmation",message:missing.length?"I need the following labels before reconstructing the geometry.":"All required geometry labels are present. Confirm them before generating the model. Material and loading remain necessary for physical validation.",questions};
+ }
+ function normalizeOCR(raw){
+  // Normalize only explicit label syntax; never assign bare numbers to a feature.
+  let text=String(raw||"").replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[＝]/g,"=").replace(/(\b(?:d|l|r|od|id|length|a|b|w|t))\s*([123])\s*([:=])/gi,"$1$2 $3").replace(/\b([Ii|])([123])\s*([:=])/g,"l$2 $3");
+  if(/\b(?:all\s+dimensions\s+(?:are\s+)?in\s+mm|dimensions\s+in\s+millimetres|dimensions\s+in\s+millimeters|dimension\s+schedule\s*\(mm\))\b/i.test(text)||/dimension\s+schedule\s*\(mm\)/i.test(text)){
+    text=text.replace(/\b(d[123]|l[123]|od|id|length|r|a|b|w|t)\s*[:=]\s*(\d+(?:\.\d+)?)(?![\d.])(?=\s*(?:[;,\n]|$|\b(?:d[123]|l[123]|od|id|length|r|a|b|w|t)\s*[:=]))/gi,"$1=$2 mm");
+  }
+  return text;
+ }
+ function clarification(text,previous={}){
+  const value=String(text||"").trim();
+  // A complete explicit description is an authoritative replacement, not an
+  // appended OCR fragment. Unrelated or unsupported input must also stand alone.
+  const direct=local(value);
+  if(direct.status==="ready_for_confirmation"||direct.status==="unsupported_geometry"||direct.status==="unrelated")return direct;
+  const combined=local(value,previous);
+  if(!previous.family||!families[previous.family])return combined;
+  if(direct.family!=="unsupported"&&direct.family!==previous.family)return direct;
+  const family=previous.family,spec=families[family];
+  const revised={...previous.dimensions_mm};let edited=false;
+  for(const key of spec.keys){
+    const pattern=new RegExp("(?:^|[^a-zA-Z0-9_])"+key+"\\s*[:=]\\s*(\\d+(?:\\.\\d+)?)\\s*mm\\b","gi");
+    const vals=[...value.matchAll(pattern)].map(x=>Number(x[1]));
+    if(vals.length){edited=true;revised[key]=vals.every(v=>v===vals[0])&&Number.isFinite(vals[0])&&vals[0]<=10000&&(key==="r"?vals[0]>=0:vals[0]>0)?vals[0]:null;}
+  }
+  if(!edited)return combined;
+  if(combined.status==="unsupported_geometry"||combined.status==="unrelated")return combined;
+  const material=direct.material||previous.material||"",load=direct.load||previous.load||"";
+  const missing=spec.keys.filter(k=>revised[k]==null);
+  // Rebuild canonical history so rejected OCR readings cannot recur.
+  const transcript=spec.title+"; "+spec.keys.filter(k=>revised[k]!=null).map(k=>k+"="+revised[k]+" mm").join("; ")+(material?"; material: "+material:"")+(load?"; load: "+load:"");
+  return {...combined,family,dimensions_mm:revised,material,load,transcript,status:missing.length?"clarification":"ready_for_confirmation",observations:["Explicitly supplied corrections supersede earlier uncertain readings."],questions:missing.map(k=>"Provide "+labelMap[k]+" in mm."),message:missing.length?"Updated the supplied labels. Please clarify the remaining dimensions.":"Updated the supplied labels. Review the geometry before generating the 3D analysis."};
  }
  function steps(report){
   if(!report||!report.original)return [];
   const sleeve=report.family==="sleeve",label=sleeve?"bore entrance chamfer":"transition radius";
   return [{title:"Reconstruct original",description:"Inspect the geometry generated from confirmed dimensions. No hidden features have been inferred.",view:"original"},{title:"Locate the concern",description:report.findings[0]?.risk||"Review transition geometry.",view:"risk"},{title:report.changed?"Visualize candidate modification":"Review existing transition",description:report.changed?"Change "+label+" from "+report.original.r+" to "+report.proposed.r+" mm. This is a geometric concept, not a validated optimum.":"No automatic modification was justified by the available geometry.",view:"proposal"},{title:"Verify before implementation",description:"Check material, load cases, tolerances, interfaces and applicable standards. Independently validate stresses, fatigue and manufacturing feasibility before use.",view:"verify"}];
  }
- return {families,local,steps};
+ return {families,local,steps,normalizeOCR,clarification};
 })();
 if(typeof module!=='undefined')module.exports=Agent;
