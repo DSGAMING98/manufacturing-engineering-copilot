@@ -16,3 +16,13 @@ class DrawingVisionTests(unittest.TestCase):
     def test_new_families(self):
         for family, key in [('shaft3','d3'),('sleeve','od')]:
             self.assertEqual(clean_result({'family':family,'dimensions_mm':{key:25}})['dimensions_mm'][key],25)
+
+    def test_unrelated_abstains(self):
+        r = clean_result({'family':'shaft','status':'unrelated','dimensions_mm':{'d1':40},'findings':[{'title':'x','risk':'y','action':'z'}]})
+        self.assertEqual(r['family'],'unsupported')
+        self.assertEqual(r['dimensions_mm'],{})
+        self.assertEqual(r['findings'],[])
+    def test_incomplete_cannot_be_ready(self):
+        r = clean_result({'family':'shaft','status':'ready_for_confirmation','dimensions_mm':{'d1':40}})
+        self.assertEqual(r['status'],'clarification')
+        self.assertTrue(r['questions'])

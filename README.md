@@ -1,4 +1,20 @@
-# MFG Copilot
+# MFG Copilot 2.0
+
+**Agentic multimodal manufacturing engineering design review and 3D risk-mitigation research prototype.**
+
+[Engineering Agent 2.0](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+
+### What's new in 2.0
+
+- Drawing or text input, local image preview up to 40 MiB, explicit external-processing consent.
+- Configurable vision-language model for drawing interpretation, moderately messy handwriting (not yet benchmarked), input scope classification, targeted clarification and qualitative engineering hypotheses. **The deployed LLM requires provider configuration; local mode cannot read images.**
+- Rule-based text fallback accepts explicitly labeled dimensions, asks for missing labels, and distinguishes supported geometry from other engineering topics. It is not an LLM.
+- User-confirmed geometry generates rotatable 3D meshes for four supported component families; a four-stage correction walkthrough highlights the original transition, concept modification and required verification.
+- OBJ/STL export, before/after comparison, JSON and printable engineering reports. Complex or unrelated inputs never receive invented geometry.
+- Original calculators and observed-data ML remain available; their prior research metrics do not measure drawing comprehension or safety.
+
+**Status:** Research prototype. No FEA, arbitrary CAD reconstruction, validated handwriting accuracy, or industrial safety certification. See the scope and setup guide above.
+
 
 Manufacturing engineering prototype for design checks, process calculations,
 production metrics, quality analysis, maintenance metrics, technical records,

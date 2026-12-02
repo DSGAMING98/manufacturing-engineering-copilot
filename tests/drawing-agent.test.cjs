@@ -1,0 +1,5 @@
+const assert=require('node:assert/strict');const A=require('../drawing-intelligence/agent.js');
+for(const [text,status] of [["cat selfie","unrelated"],["random text","unclear"],["shaft drawing","clarification"],["two-section shaft; keyway","unsupported_geometry"],["two-section shaft; d1=40 mm; d2=24 mm; l1=45 mm; l2=60 mm; r=0 mm","ready_for_confirmation"],["solid L bracket; a=75 mm; b=65 mm; w=40 mm; t=8 mm","clarification"],["plain sleeve; od=50 mm; id=30 mm; length=40 mm; r=0 mm","ready_for_confirmation"],["three-section shaft; d1=20 mm; d2=30 mm; d3=25 mm; l1=40 mm; l2=60 mm; l3=40 mm; r=0 mm","ready_for_confirmation"],["two-section shaft; d1=40 mm; d1=45 mm; d2=24 mm; l1=45 mm; l2=60 mm; r=0 mm","clarification"],["two-section shaft; d1=40; d2=24 mm; l1=45 mm; l2=60 mm; r=0 mm","clarification"]]){assert.equal(A.local(text).status,status,text)}
+assert.equal(A.local('r=0 mm',A.local('solid L bracket; a=75 mm; b=65 mm; w=40 mm; t=8 mm')).status,'ready_for_confirmation');
+assert.equal(A.steps({family:'shaft',original:{r:0},proposed:{r:2},changed:true,findings:[{risk:'test'}]}).length,4);
+console.log('Agent local routing and walkthrough tests passed');
