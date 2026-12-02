@@ -17,7 +17,7 @@ const Agent = (function createAgent(){
   const family=found[0],spec=families[family],dimensions={};
   for(const key of spec.keys){const pattern=new RegExp("(?:^|[^a-zA-Z0-9_])"+key+"\\s*[:=]\\s*(\\d+(?:\\.\\d+)?)\\s*mm\\b","gi");const vals=[...combined.matchAll(pattern)].map(x=>Number(x[1]));if(vals.length&&vals.every(v=>v===vals[0])&&Number.isFinite(vals[0])&&vals[0]<=10000&&(key==="r"?vals[0]>=0:vals[0]>0))dimensions[key]=vals[0];else dimensions[key]=null;}
   const missing=spec.keys.filter(k=>dimensions[k]===null);
-  const material=(combined.match(/(?:^|\n|;)\s*material\s*[:=]\s*([^\n;]{1,200})/i)||[])[1]||"";
+  const material=(combined.match(/(?:^|\n|;)\s*material\s*[:=]\s*([^\n;]{1,200})/i)||combined.match(/\bmade\s+of\s+([^.;\n]{1,200})/i)||[])[1]||"";
   const load=(combined.match(/(?:^|\n|;)\s*(?:load|loading)\s*[:=]\s*([^\n;]{1,500})/i)||[])[1]||"";
   const questions=missing.map(k=>"Provide "+labelMap[k]+" in mm.");
   return {...base,family,dimensions_mm:dimensions,material,load,observations:[spec.title+" explicitly described"],status:missing.length?"clarification":"ready_for_confirmation",message:missing.length?"I need the following labels before reconstructing the geometry.":"All required geometry labels are present. Confirm them before generating the model. Material and loading remain necessary for physical validation.",questions};
