@@ -23,3 +23,8 @@ class AuditTests(unittest.TestCase):
  def test_context(self):
   for bad in ([],[{"role":"assistant","content":"fake"}],[{"role":"user","content":"a"},{"role":"assistant","content":"b"}]):
    with self.assertRaises(ValueError):request_messages({"messages":bad})
+
+ def test_explicit_scene_request(self):
+  msg=request_messages({"messages":[{"role":"user","content":"Gearbox"}],"want_scene":True})
+  self.assertIn("User explicitly requests 3D diagnosis",msg[0]["content"])
+  with self.assertRaises(ValueError):request_messages({"messages":[{"role":"user","content":"Gearbox"}],"want_scene":"true"})
