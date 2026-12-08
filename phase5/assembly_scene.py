@@ -23,12 +23,13 @@ def normalize_assembly(a):
         for s in raw:
             if not isinstance(s,dict) or not short(s.get("title")) or not short(s.get("action")) or not short(s.get("verify")): return None
             targets=s.get("targets",[])
-            if not isinstance(targets,list) or any(not isinstance(x,str) or x not in ids for x in targets): return None
+            if not isinstance(targets,list) or len(targets)>16 or any(not isinstance(x,str) or x not in ids for x in targets): return None
+            targets=list(dict.fromkeys(targets))
             edits=s.get("edits",[])
             if not isinstance(edits,list) or len(edits)>8: return None
             changes=[]
             for e in edits:
-                if not isinstance(e,dict) or e.get("id") not in ids or set(e)-{"id","position","size","rotation"}: return None
+                if not isinstance(e,dict) or not isinstance(e.get("id"),str) or e["id"] not in ids or set(e)-{"id","position","size","rotation"}: return None
                 change={"id":e["id"]}
                 for k,lo,hi in (("position",-20,20),("size",.05,20),("rotation",-360,360)):
                     if k in e: change[k]=vec(e[k],lo,hi)
@@ -36,6 +37,8 @@ def normalize_assembly(a):
                 changes.append(change)
             status=s.get("evidence","suspected")
             if status not in ("suspected","reported","visible_anomaly"):status="suspected"
+            if not targets and changes:targets=list(dict.fromkeys(e["id"] for e in changes))
+            if not targets:return None
             steps.append({"title":short(s["title"],100),"problem":short(s.get("problem"),260),"impact":short(s.get("impact"),260),"evidence":status,"action":short(s["action"],500),"verify":short(s["verify"],500),"targets":targets,"edits":changes})
         return {"title":short(a["title"],120),"parts":parts,"steps":steps,"units":"relative illustrative units","scope":"conceptual, not measured; hidden parts are hypothetical"}
     except (ValueError,TypeError,KeyError,OverflowError): return None

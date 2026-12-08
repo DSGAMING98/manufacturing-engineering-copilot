@@ -16,6 +16,7 @@ jobs:
       - run: node --check copilot4/assembly.js && node tests/assembly-scene.test.cjs
       - run: python -m unittest discover -s tests -p test_assembly_scene.py
       - run: python -m unittest discover -s tests -p test_chat_quota.py
+      - run: python -m unittest discover -s tests -p test_mvp_audit.py
       - run: python -m py_compile api/chat.py phase5/assembly_scene.py
       - run: |
           python - <<'PY'
@@ -41,3 +42,13 @@ jobs:
           google-chrome --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --dump-dom "file://$PWD/tests/assembly-browser.html" > /tmp/assembly-browser.html
           grep 'data-result="pass"' /tmp/assembly-browser.html >/dev/null || { grep 'id="result"' /tmp/assembly-browser.html; exit 1; }
           echo 'Both real-browser diagnostic benchmark flows passed.'
+
+      - name: Chat integration browser playtest (mocked provider)
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/mfg-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" || true' EXIT
+          for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8765/copilot4/index.html >/dev/null && break || sleep 1; done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=12000 --dump-dom http://127.0.0.1:8765/tests/mvp-browser.html > /tmp/mvp-browser.html
+          grep 'data-result="pass"' /tmp/mvp-browser.html >/dev/null || { grep 'id="result"' /tmp/mvp-browser.html; exit 1; }
+          echo 'Chat consent, draft, scene retention, rate limit, local benchmark, reset, mobile layout passed.'

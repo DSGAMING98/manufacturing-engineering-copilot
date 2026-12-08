@@ -19,6 +19,27 @@ Drawing only for exact supported geometry: shaft(d1,d2,l1,l2,r), bracket(a,b,w,t
 Tool only with explicit user inputs: {domain,fields,question}; design(hole_min,hole_max,shaft_min,shaft_max,unit), process(diameter_mm,cutting_speed_m_per_min,feed_mm_per_rev,length_mm), production(planned_min,run_min,ideal_cycle_min_per_part,total_parts,good_parts), quality(nominal,measured,unit,tolerance OR lower_dev,upper_dev), maintenance(operating_hours,repair_hours,failures), knowledge(question). Ask user to confirm inputs; no AI arithmetic for these domains.
 Assembly for meaningful photo/product breakdown or diagnosis: {title,parts,steps}. Prefer 3-8 distinct parts, at most 10; 1-3 steps. Part {id,name,shape,size,position,rotation,evidence,note}. Unique ASCII id. Shape box/cylinder/ring/sphere/cone/gear/bearing; Y axis for axial shapes; gear teeth and bearing internals illustrative; size [x,y,z] .05..20, position [-20..20] each, rotation degrees [x,y,z]. Relative illustrative units only. Evidence visible ONLY with actual image, user_stated or hypothetical otherwise; hidden internals hypothetical. Use common scale, distinct positions, open/separate housing when appropriate. Step {title,problem,impact,evidence,action,verify,targets,edits}. Problem states what is suspected/reported/visible; impact explains why; evidence one of suspected/reported/visible_anomaly (not verified). Target existing part IDs, ideally 1-2 per step. Action is proposed fix; verify states actual checks; edits {id,position/size/rotation} cumulative, empty for inspection/replacement without a supported geometry change. Use concise fields (under 100 chars each when possible). Do not infer faults such as wear or misalignment from a normal photograph alone. Never change dimensions arbitrarily to imply a verified fix. Unclear/unrelated photo: ask for evidence and no invented model. Simple follow-up: answer only, unless new scene useful. Prior assistant replies are not independent evidence. Keep JSON compact; prioritize valid complete objects over verbosity."""
 DOMAINS = {"design","process","production","quality","maintenance","knowledge"}
+TOOL_FIELDS={
+    "design":{"hole_min","hole_max","shaft_min","shaft_max","unit"},
+    "process":{"diameter_mm","cutting_speed_m_per_min","feed_mm_per_rev","length_mm"},
+    "production":{"planned_min","run_min","ideal_cycle_min_per_part","total_parts","good_parts"},
+    "quality":{"nominal","measured","unit","tolerance","lower_dev","upper_dev"},
+    "maintenance":{"operating_hours","repair_hours","failures"},
+}
+def valid_fields(domain,fields):
+    if not isinstance(fields,dict) or not fields or not set(fields)<=TOOL_FIELDS[domain]:return False
+    required=TOOL_FIELDS[domain]-({"tolerance","lower_dev","upper_dev"} if domain=="quality" else set())
+    if not required<=set(fields):return False
+    if domain=="quality" and not (("tolerance" in fields and not {"lower_dev","upper_dev"}&set(fields)) or ("tolerance" not in fields and {"lower_dev","upper_dev"}<=set(fields))):return False
+    for k,v in fields.items():
+        if k=="unit":
+            if not isinstance(v,str) or v not in ("mm","in","inch","inches","cm","m","um","µm"):return False
+        else:
+            if type(v) not in (str,int,float) or len(str(v))>40:return False
+            try:
+                if not math.isfinite(float(v)):return False
+            except (ValueError,TypeError,OverflowError):return False
+    return True
 def request_messages(data):
     if not isinstance(data,dict): raise ValueError("Expected object")
     history=data.get("messages")
@@ -40,7 +61,8 @@ def request_messages(data):
 def normalize(raw, has_image=False):
     if not isinstance(raw,dict) or not isinstance(raw.get("answer"),str) or not raw["answer"].strip(): raise ValueError("Invalid model output")
     d=raw.get("drawing")
-    drawing=clean_result(d) if isinstance(d,dict) else None
+    try: drawing=clean_result(d) if isinstance(d,dict) else None
+    except (ValueError,TypeError,OverflowError): drawing=None
     tool=raw.get("tool")
     if not isinstance(tool,dict) or not isinstance(tool.get("domain"),str) or tool["domain"] not in DOMAINS: tool=None
     elif tool["domain"]=="knowledge":
@@ -48,9 +70,10 @@ def normalize(raw, has_image=False):
         tool={"domain":"knowledge","question":q[:1500],"fields":{}} if isinstance(q,str) and q.strip() else None
     else:
         fields=tool.get("fields")
-        if not isinstance(fields,dict) or len(fields)>20 or any(not isinstance(k,str) or len(k)>50 or type(v) not in (str,int,float) or len(str(v))>120 for k,v in fields.items()): tool=None
+        if not valid_fields(tool["domain"],fields): tool=None
         else: tool={"domain":tool["domain"],"fields":fields}
     assembly=normalize_assembly(raw.get("assembly"))
+    notice="The proposed 3D scene did not pass validation. No new geometry was generated." if raw.get("assembly") is not None and assembly is None else ""
     if assembly and not has_image:
         for p in assembly["parts"]:
             if p["evidence"]=="visible": p["evidence"]="hypothetical"
@@ -58,7 +81,7 @@ def normalize(raw, has_image=False):
             if s["evidence"]=="visible_anomaly":s["evidence"]="suspected"
     answer=raw["answer"][:6000]
     if tool and tool["domain"]!="knowledge": answer="I have prepared a deterministic "+tool["domain"]+" calculation. Verify or correct the proposed input fields in the tool panel, then select Confirm & run for the numerical result. No AI-generated numeric result is used."
-    return {"answer":answer,"drawing":drawing,"tool":tool,"assembly":assembly,"mode":"multimodal_llm","verification":"AI interpretation; independent engineering verification required"}
+    return {"answer":answer,"drawing":drawing,"tool":tool,"assembly":assembly,"mode":"multimodal_llm","notice":notice,"verification":"AI interpretation; independent engineering verification required"}
 
 
 def reserve(ip):
@@ -119,6 +142,7 @@ def infer(messages, probe=False):
     def failure(exc):
         try: err=json.loads(exc.read(8192)).get("error",{})
         except (ValueError,AttributeError,TypeError):err={}
+        if not isinstance(err,dict):err={}
         code=err.get("code")
         allowed=("model_terms_required","model_permission_blocked_org","model_permission_blocked_project","invalid_api_key","organization_restricted","project_restricted","account_deactivated","model_not_found","model_decommissioned","permissions_error","access_denied","json_validate_failed","invalid_value","context_length_exceeded","invalid_image","invalid_image_format")
         reason=code if code in allowed else "unclassified"
@@ -195,6 +219,7 @@ class handler(BaseHTTPRequestHandler):
             if probe=="probe=followup": h=[{"role":"user","content":"My magnetic wireless smartwatch charger gets hot."},{"role":"assistant","content":"Possible losses include alignment and coil coupling. Does heat depend on placement?"},*h]
             data={"messages":h}
             if probe=="probe=sketch": data["image"]=synthetic_sketch()
+            if not reserve("preview_probe"):return self.reply(429,{"error":"Workspace test quota reached.","retry_after_seconds":60,"source":"workspace"})
             code,out=infer(request_messages(data),probe=True);return self.reply(code,out)
         self.reply(200,{"version":"4.0","provider":"Groq","model":MODEL,"configured":bool(os.environ.get("GROQ_API_KEY")),"byok":False,"image_input":True,"rate_limit":"best_effort_instance_plus_provider"})
     def do_POST(self):
