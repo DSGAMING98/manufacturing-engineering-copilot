@@ -56,6 +56,7 @@ def recover_scene(a):
         candidate=normalize_assembly({**a,"steps":[*accepted,s]})
         if candidate is None:break
         accepted.append(s)
+    if not accepted:return None
     out=normalize_assembly({**a,"steps":accepted})
     if out:out["partial"]=True
     return out
