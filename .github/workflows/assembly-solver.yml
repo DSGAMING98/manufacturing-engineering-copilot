@@ -1,0 +1,54 @@
+name: Assembly solver checks
+on:
+  push:
+    branches: ["release/mfg-copilot-4"]
+  pull_request:
+    branches: ["main"]
+permissions:
+  contents: read
+jobs:
+  assembly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --check copilot4/assembly.js && node tests/assembly-scene.test.cjs
+      - run: python -m unittest discover -s tests -p test_assembly_scene.py
+      - run: python -m unittest discover -s tests -p test_chat_quota.py
+      - run: python -m unittest discover -s tests -p test_mvp_audit.py
+      - run: python -m py_compile api/chat.py phase5/assembly_scene.py
+      - run: |
+          python - <<'PY'
+          from api.chat import normalize
+          p={"id":"x","name":"housing","shape":"box","size":[1,1,1],"position":[0,0,0],"rotation":[0,0,0],"evidence":"visible"}
+          result=normalize({"answer":"test","assembly":{"title":"test","parts":[p],"steps":[]}})
+          assert result["assembly"]["parts"][0]["evidence"]=="hypothetical"
+          print("Text-only evidence guard passed")
+          PY
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('copilot4/index.html').read_text()
+          script=re.findall(r'<script>(.*?)</script>',html,re.S)[-1]
+          Path('/tmp/copilot4-inline.js').write_text(script)
+          PY
+          node --check /tmp/copilot4-inline.js
+
+      - name: Browser smoke test (no AI calls)
+        run: |
+          set -e
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --dump-dom "file://$PWD/tests/assembly-browser.html" > /tmp/assembly-browser.html
+          grep 'data-result="pass"' /tmp/assembly-browser.html >/dev/null || { grep 'id="result"' /tmp/assembly-browser.html; exit 1; }
+          echo 'Both real-browser diagnostic benchmark flows passed.'
+
+      - name: Chat integration browser playtest (mocked provider)
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/mfg-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" || true' EXIT
+          for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8765/copilot4/index.html >/dev/null && break || sleep 1; done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=12000 --dump-dom http://127.0.0.1:8765/tests/mvp-browser.html > /tmp/mvp-browser.html
+          grep 'data-result="pass"' /tmp/mvp-browser.html >/dev/null || { grep 'id="result"' /tmp/mvp-browser.html; exit 1; }
+          echo 'Chat consent, draft, scene retention, rate limit, local benchmark, reset, mobile layout passed.'

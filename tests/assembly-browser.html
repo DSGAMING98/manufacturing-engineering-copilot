@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Assembly browser smoke</title></head><body data-result="pending"><div id="app"></div><pre id="result"></pre><script src="../copilot4/assembly.js"></script><script>
+try {
+ const A=window.AssemblyViewer, app=document.getElementById('app');
+ const assert=(x,m)=>{if(!x)throw new Error(m)};
+ const button=t=>Array.from(app.querySelectorAll('button')).find(b=>b.textContent===t);
+ const pixelCount=(canvas,r,g,b)=>{const d=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===r&&d[i+1]===g&&d[i+2]===b)n++;return n};
+ const original=JSON.stringify(A.benchmarks);
+ for(const [key,a] of Object.entries(A.benchmarks)){
+  A.mount(app,a);
+  let canvas=app.querySelector('canvas');
+  assert(canvas.width===1000,'canvas size');
+  assert(button('Show issue').getAttribute('aria-pressed')==='true','initial issue mode');
+  assert(pixelCount(canvas,242,141,134)>20,key+' issue marker rendered');
+  assert(app.textContent.includes(a.steps[0].problem),'problem text');
+  button('Show proposed fix').click();
+  assert(button('Show proposed fix').getAttribute('aria-pressed')==='true','fix mode');
+  assert(pixelCount(canvas,98,217,172)>20,key+' proposed fix marker rendered');
+  button('Compare issue / fix').click();
+  assert(pixelCount(canvas,98,217,172)>20&&pixelCount(canvas,242,141,134)>20,key+' comparison contains both markers');
+  button('Next issue').click();
+  assert(app.textContent.includes('geometry intentionally unchanged'),'inspection-only disclosure');
+  button('Show proposed fix').click();
+  assert(pixelCount(canvas,239,180,95)>20,'inspection marker amber');
+  button('Fully exploded').click();
+  assert(app.querySelector('input[type=range]').value==='100','explode control');
+  button('Original assembly').click();
+  assert(button('Original assembly').getAttribute('aria-pressed')==='true','original mode');
+ }
+ assert(JSON.stringify(A.benchmarks)===original,'source geometry immutable');
+ document.body.dataset.result='pass';document.getElementById('result').textContent='Both browser benchmark flows passed';
+}catch(e){document.body.dataset.result='fail';document.getElementById('result').textContent=e.stack||e.message}
+</script></body></html>
