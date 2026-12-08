@@ -1,0 +1,35 @@
+name: Assembly solver checks
+on:
+  push:
+    branches: ["release/mfg-copilot-4"]
+  pull_request:
+    branches: ["main"]
+permissions:
+  contents: read
+jobs:
+  assembly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --check copilot4/assembly.js && node tests/assembly-scene.test.cjs
+      - run: python -m unittest discover -s tests -p test_assembly_scene.py
+      - run: python -m py_compile api/chat.py phase5/assembly_scene.py
+      - run: |
+          python - <<'PY'
+          from api.chat import normalize
+          p={"id":"x","name":"housing","shape":"box","size":[1,1,1],"position":[0,0,0],"rotation":[0,0,0],"evidence":"visible"}
+          result=normalize({"answer":"test","assembly":{"title":"test","parts":[p],"steps":[]}})
+          assert result["assembly"]["parts"][0]["evidence"]=="hypothetical"
+          print("Text-only evidence guard passed")
+          PY
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('copilot4/index.html').read_text()
+          script=re.findall(r'<script>(.*?)</script>',html,re.S)[-1]
+          Path('/tmp/copilot4-inline.js').write_text(script)
+          PY
+          node --check /tmp/copilot4-inline.js
