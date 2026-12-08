@@ -15,6 +15,7 @@ jobs:
           persist-credentials: false
       - run: node --check copilot4/assembly.js && node tests/assembly-scene.test.cjs
       - run: python -m unittest discover -s tests -p test_assembly_scene.py
+      - run: python -m unittest discover -s tests -p test_chat_quota.py
       - run: python -m py_compile api/chat.py phase5/assembly_scene.py
       - run: |
           python - <<'PY'
