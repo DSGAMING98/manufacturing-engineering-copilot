@@ -1,0 +1,3 @@
+# SECOM manuscript reproduction
+This research branch is separate from the production application. Source snapshot: ff2086d6de1b7d171165660a98ac0994cd9f7c26.
+The archived November 14 evidence is in real_models/evidence. New output is written only to research_artifacts/secom_reproduction. Run the script using the original pinned environment. The program checks the official UCI archive SHA-256 before training, exports exact source-row split memberships and validation/test predictions, and reconciles numerical results with the historical JSON. A failed match is reported rather than overwritten. The existing results are retrospective. This is not an independent factory test or a DOI deposit.

@@ -1,0 +1,37 @@
+name: SECOM manuscript reproducibility
+on:
+  push:
+    branches: ['research/secom-reproducibility-2026-12-08']
+    paths: ['real_models/reproduce_secom_paper.py', '.github/workflows/secom-manuscript-reproduction.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-research.txt
+      - name: Refit models and compare with historical evidence
+        run: python -m real_models.reproduce_secom_paper
+      - name: Deposit generated row-level evidence on research branch
+        if: always()
+        run: |
+          test -f research_artifacts/secom_reproduction/report.json || exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f research_artifacts/secom_reproduction/
+          git diff --cached --quiet && exit 0
+          git commit -m 'research: archive SECOM reproduction split indices and scores'
+          git push origin HEAD:research/secom-reproducibility-2026-12-08
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secom-manuscript-reproduction
+          path: research_artifacts/secom_reproduction/
+          if-no-files-found: warn
+          retention-days: 90
