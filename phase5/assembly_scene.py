@@ -1,6 +1,6 @@
 
 import math,re
-SHAPES={"box","cylinder","ring","sphere","cone"}
+SHAPES={"box","cylinder","ring","sphere","cone","gear","bearing"}
 EVIDENCE={"visible","user_stated","hypothetical"}
 def short(x,n=220):
     return x.strip()[:n] if isinstance(x,str) else ""
@@ -34,6 +34,8 @@ def normalize_assembly(a):
                     if k in e: change[k]=vec(e[k],lo,hi)
                 if len(change)<2:return None
                 changes.append(change)
-            steps.append({"title":short(s["title"],100),"action":short(s["action"],500),"verify":short(s["verify"],500),"targets":targets,"edits":changes})
+            status=s.get("evidence","suspected")
+            if status not in ("suspected","reported","visible_anomaly"):status="suspected"
+            steps.append({"title":short(s["title"],100),"problem":short(s.get("problem"),260),"impact":short(s.get("impact"),260),"evidence":status,"action":short(s["action"],500),"verify":short(s["verify"],500),"targets":targets,"edits":changes})
         return {"title":short(a["title"],120),"parts":parts,"steps":steps,"units":"relative illustrative units","scope":"conceptual, not measured; hidden parts are hypothetical"}
     except (ValueError,TypeError,KeyError,OverflowError): return None

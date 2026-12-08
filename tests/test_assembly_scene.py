@@ -10,3 +10,13 @@ class SceneTest(unittest.TestCase):
  def test_bad(self):
   self.assertIsNone(normalize_assembly({"title":"bad","parts":[{"shape":"malicious"}]}))
 if __name__=="__main__": unittest.main()
+
+class DiagnosticTest(unittest.TestCase):
+ def test_evidence_and_fields(self):
+  from phase5.assembly_scene import normalize_assembly
+  p={"id":"gear","name":"Gear","shape":"gear","size":[2,1,2],"position":[0,0,0],"evidence":"hypothetical"}
+  s={"title":"Offset","problem":"Possible axial gap","impact":"Uneven contact","evidence":"suspected","action":"Measure","verify":"Check spec","targets":["gear"],"edits":[]}
+  out=normalize_assembly({"title":"Test","parts":[p],"steps":[s]})
+  self.assertEqual(out["steps"][0]["problem"],"Possible axial gap")
+  self.assertEqual(out["steps"][0]["evidence"],"suspected")
+  s["evidence"]="guaranteed";self.assertEqual(normalize_assembly({"title":"Test","parts":[p],"steps":[s]})["steps"][0]["evidence"],"suspected")
