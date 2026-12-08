@@ -81,40 +81,50 @@ def provider_diagnostic():
 def infer(messages, probe=False):
     key=os.environ.get("GROQ_API_KEY","").strip()
     if not key: return 503,{"error":"Engineering AI is not configured."}
-    payload={"model":MODEL,"messages":messages,"response_format":{"type":"json_object"},"max_completion_tokens":MAX_COMPLETION,"temperature":0.7,"reasoning_effort":"none"}
-    req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json","User-Agent":"MFG-Copilot/4.0"},method="POST")
     started=time.monotonic()
-    try:
-        with urllib.request.urlopen(req,timeout=38) as response:
+    has_image=isinstance(messages[-1]["content"],list)
+    def call(msg,structured,timeout):
+        payload={"model":MODEL,"messages":msg,"max_completion_tokens":MAX_COMPLETION if structured else 1000,"temperature":0.4,"reasoning_effort":"none"}
+        if structured: payload["response_format"]={"type":"json_object"}
+        req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json","User-Agent":"MFG-Copilot/4.0"},method="POST")
+        with urllib.request.urlopen(req,timeout=timeout) as response:
             result=json.loads(response.read(262144))
             limits={name:response.headers.get(name) for name in ("x-ratelimit-limit-requests","x-ratelimit-limit-tokens","x-ratelimit-remaining-requests","x-ratelimit-remaining-tokens") if response.headers.get(name)}
-        out=normalize(json.loads(result["choices"][0]["message"]["content"]),has_image=isinstance(messages[-1]["content"],list))
+        return result,limits
+    def failure(exc):
+        try: err=json.loads(exc.read(8192)).get("error",{})
+        except (ValueError,AttributeError,TypeError):err={}
+        code=err.get("code")
+        allowed=("model_terms_required","model_permission_blocked_org","model_permission_blocked_project","invalid_api_key","organization_restricted","project_restricted","account_deactivated","model_not_found","model_decommissioned","permissions_error","access_denied","json_validate_failed","invalid_value","context_length_exceeded","invalid_image","invalid_image_format")
+        reason=code if code in allowed else "unclassified"
+        if exc.code==429:return 429,{"error":"AI provider quota reached. Try again later or use manufacturing tools.","provider_status":429}
+        if exc.code in (401,403):return 503,{"error":"AI provider credentials or model access rejected.","provider_status":exc.code,"reason":reason}
+        return 502,{"error":"AI provider request failed.","provider_status":exc.code,"reason":reason}
+    def finish(out,result,limits):
         out["model"]=result.get("model",MODEL);out["provider"]="Groq";out["latency_ms"]=round((time.monotonic()-started)*1000)
-        return 200, {**out,"provider_limits":limits}
+        return 200,{**out,"provider_limits":limits}
+    try:
+        result,limits=call(messages,True,25)
+        out=normalize(json.loads(result["choices"][0]["message"]["content"]),has_image=has_image)
+        return finish(out,result,limits)
     except urllib.error.HTTPError as exc:
-        if exc.code==429: return 429,{"error":"AI provider quota reached. Try again later or use manufacturing tools.","provider_status":429}
-        if exc.code in (401,403):
-            reason="unclassified_provider_denial"
-            try:
-                err=json.loads(exc.read(8192)).get("error",{})
-                code=err.get("code")
-                if code in ("model_terms_required","model_permission_blocked_org","model_permission_blocked_project","invalid_api_key","organization_restricted","project_restricted","account_deactivated","model_not_found","model_decommissioned","permissions_error","access_denied"): reason=code
-                elif err.get("type")=="permissions_error": reason="permissions_error"
-            except (ValueError,AttributeError,TypeError): pass
-            return 503,{"error":"AI provider credentials or model access rejected.","provider_status":exc.code,"reason":reason}
-        failure={"error":"AI provider request failed.","provider_status":exc.code}
-        if probe:
-            try:
-                e=json.loads(exc.read(8192)).get("error",{})
-                # Only fixed synthetic test prompts reach this branch; never echo arbitrary response text.
-                message=str(e.get("message","")).lower()
-                failure["diagnostic"]={k:k in message for k in ("reasoning","temperature","json","token","image","format","message","schema","unsupported","invalid","quota","limit","base64")}
-                code=e.get("code")
-                failure["code"]=code if code in ("invalid_request_error","json_validate_failed","invalid_value","context_length_exceeded","invalid_image","model_not_found","invalid_image_format","image_parse_error","rate_limit_exceeded") else "unclassified"
-            except (ValueError,TypeError,AttributeError):failure["code"]="non_json"
-        return 502,failure
-    except (OSError,ValueError,KeyError,IndexError,TypeError):
-        return 502,{"error":"AI provider did not return a usable answer. Retry with a shorter question or use manufacturing tools."}
+        status,err=failure(exc)
+        if not (exc.code==400 and err.get("reason")=="json_validate_failed"):return status,err
+    except (ValueError,KeyError,IndexError,TypeError):pass
+    except OSError:return 502,{"error":"Provider connection interrupted. Please retry."}
+    # One bounded recovery attempt, never retry permission denials or quota exhaustion.
+    # Preserve the actual user image and history; no fabricated assembly.
+    remaining=48-(time.monotonic()-started)
+    if remaining<5:return 502,{"error":"Structured response timed out; please retry with a shorter prompt."}
+    fallback=[{"role":"system","content":"You are MFG Copilot, a manufacturing engineering assistant. Answer the user in concise plain text. Clearly distinguish visible evidence, user statements and hypotheses. Never invent dimensions, hidden components, simulations, certifications or guaranteed fixes. For dangerous overheating advise disconnecting and qualified service; do not advise live testing or disassembly by unqualified users. Ask for missing details. Do not output JSON, CAD or code."},*messages[1:]]
+    try:
+        result,limits=call(fallback,False,min(20,remaining))
+        answer=result["choices"][0]["message"]["content"]
+        if not isinstance(answer,str) or not answer.strip():raise ValueError("empty answer")
+        out={"answer":answer[:6000],"drawing":None,"tool":None,"assembly":None,"mode":"text_recovery","verification":"AI interpretation; independent engineering verification required","notice":"The structured 3D output could not be validated. A text answer was recovered; no new geometry is claimed."}
+        return finish(out,result,limits)
+    except urllib.error.HTTPError as exc:return failure(exc)
+    except (OSError,ValueError,KeyError,IndexError,TypeError):return 502,{"error":"AI response could not be recovered. Try again or use deterministic tools."}
 
 def synthetic_sketch():
     # Test-only PNG: a rectangular stepped profile with no labels.
