@@ -28,3 +28,12 @@ class AuditTests(unittest.TestCase):
   msg=request_messages({"messages":[{"role":"user","content":"Gearbox"}],"want_scene":True})
   self.assertIn("User explicitly requests 3D diagnosis",msg[0]["content"])
   with self.assertRaises(ValueError):request_messages({"messages":[{"role":"user","content":"Gearbox"}],"want_scene":"true"})
+
+ def test_partial_scene(self):
+  from phase5.assembly_scene import recover_scene
+  p={"id":"s","name":"Shaft","shape":"cylinder","size":[1,2,1],"position":[0,0,0],"evidence":"visible"}
+  s={"title":"Offset","action":"Inspect","verify":"Measure","targets":["s"],"edits":[]}
+  a={"title":"Test","parts":[p],"steps":[s,{**s,"targets":["missing"]},s]}
+  out=recover_scene(a)
+  self.assertTrue(out["partial"]);self.assertEqual(len(out["steps"]),1)
+  a["parts"][0]["size"]=[0,1,1];self.assertIsNone(recover_scene(a))

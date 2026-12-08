@@ -42,3 +42,20 @@ def normalize_assembly(a):
             steps.append({"title":short(s["title"],100),"problem":short(s.get("problem"),260),"impact":short(s.get("impact"),260),"evidence":status,"action":short(s["action"],500),"verify":short(s["verify"],500),"targets":targets,"edits":changes})
         return {"title":short(a["title"],120),"parts":parts,"steps":steps,"units":"relative illustrative units","scope":"conceptual, not measured; hidden parts are hypothetical"}
     except (ValueError,TypeError,KeyError,OverflowError): return None
+
+def recover_scene(a):
+    """Keep valid original parts only; do not invent a missing part or carry edits across rejected stages."""
+    if not isinstance(a,dict):return None
+    original=normalize_assembly({**a,"steps":[]})
+    if original is None:return None
+    raw=a.get("steps")
+    if not isinstance(raw,list) or not raw:return None
+    # Preserve only the valid prefix, so cumulative edits never depend on omitted changes.
+    accepted=[]
+    for s in raw[:6]:
+        candidate=normalize_assembly({**a,"steps":[*accepted,s]})
+        if candidate is None:break
+        accepted.append(s)
+    out=normalize_assembly({**a,"steps":accepted})
+    if out:out["partial"]=True
+    return out

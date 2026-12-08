@@ -4,7 +4,7 @@ from collections import deque
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler
 from api.drawing import check_image, clean_result, FIELDS
-from phase5.assembly_scene import normalize_assembly
+from phase5.assembly_scene import normalize_assembly, recover_scene
 MODEL = "qwen/qwen3.8-27b"
 LOCK = threading.Lock()
 CALLS = deque()
@@ -18,6 +18,10 @@ Return compact JSON {answer,drawing,tool,assembly}. Answer concise plain text. U
 Drawing only for exact supported geometry: shaft(d1,d2,l1,l2,r), bracket(a,b,w,t,r), shaft3(d1..d3,l1..l3,r), sleeve(od,id,length,r), shaft5(d1..d5,l1..l5,r), flange(fd,ft,d1,l1,d2,l2,b1,b2,b3,bl1,bl2,pcd,hd,r,c,hc; exactly four equally spaced holes). Object fields family,dimensions_mm,status,message,observations,uncertainties,questions,material,load,findings. Missing dimension=null, zero only explicitly confirmed.
 Tool only with explicit user inputs: {domain,fields,question}; design(hole_min,hole_max,shaft_min,shaft_max,unit), process(diameter_mm,cutting_speed_m_per_min,feed_mm_per_rev,length_mm), production(planned_min,run_min,ideal_cycle_min_per_part,total_parts,good_parts), quality(nominal,measured,unit,tolerance OR lower_dev,upper_dev), maintenance(operating_hours,repair_hours,failures), knowledge(question). Ask user to confirm inputs; no AI arithmetic for these domains.
 Assembly for meaningful photo/product breakdown or diagnosis: {title,parts,steps}. Prefer 3-8 distinct parts, at most 10; 1-3 steps. Part {id,name,shape,size,position,rotation,evidence,note}. Unique ASCII id. Shape box/cylinder/ring/sphere/cone/gear/bearing; Y axis for axial shapes; gear teeth and bearing internals illustrative; size [x,y,z] .05..20, position [-20..20] each, rotation degrees [x,y,z]. Relative illustrative units only. Evidence visible ONLY with actual image, user_stated or hypothetical otherwise; hidden internals hypothetical. Use common scale, distinct positions, open/separate housing when appropriate. Step {title,problem,impact,evidence,action,verify,targets,edits}. Problem states what is suspected/reported/visible; impact explains why; evidence one of suspected/reported/visible_anomaly (not verified). Target existing part IDs, ideally 1-2 per step. Action is proposed fix; verify states actual checks; edits {id,position/size/rotation} cumulative, empty for inspection/replacement without a supported geometry change. Use concise fields (under 100 chars each when possible). Do not infer faults such as wear or misalignment from a normal photograph alone. Never change dimensions arbitrarily to imply a verified fix. Unclear/unrelated photo: ask for evidence and no invented model. Simple follow-up: answer only, unless new scene useful. Prior assistant replies are not independent evidence. Keep JSON compact; prioritize valid complete objects over verbosity."""
+SCENE_SYSTEM = """MFG Copilot. User explicitly requests 3D diagnosis. First identify the actual photographed mechanical product. For recognizable relevant equipment, create a conceptual assembly of 4-7 identifiable major components and 1-2 linked suspected diagnostic steps. Do not omit the assembly simply because dimensions are missing: use relative illustrative units, never measurements. No hidden features claimed visible, no diagnosis proven by photo. If unrelated or too unclear, return assembly null and explain. Disconnect overheated equipment immediately; qualified service only. Isolate energy before mechanical inspection; no unsafe repair instructions or guaranteed fixes.
+Return ONLY one JSON object, with assembly FIRST, answer LAST. Format example (schema only, replace all example content with actual image observations):
+{"assembly":{"title":"Product","parts":[{"id":"p1","name":"Part name","shape":"cylinder","size":[1,3,1],"position":[0,0,0],"rotation":[0,0,0],"evidence":"visible","note":"Visible feature"}],"steps":[{"title":"Possible issue","problem":"What may be wrong","impact":"Why it matters","evidence":"suspected","targets":["p1"],"action":"Proposed inspection or correction","verify":"Check actual specifications","edits":[]}]},"answer":"Concise photo observations and conditional diagnosis."}
+Allowed shapes box,cylinder,ring,sphere,cone,gear,bearing; Y axis for axial shapes. Unique ASCII IDs. Size 3 positive numbers .05..20; position 3 numbers -20..20; rotation 3 degrees -360..360. Evidence visible,user_stated,hypothetical. Every step target must match a part id. Evidence suspected,reported,visible_anomaly. Edits only when geometrically justified; each edit {id,position/size/rotation}. Empty edits for inspections or replacement. Use short fields, never invent numerical measurements or simulation results. Gear teeth/bearing details illustrative. Prior assistant content not independent evidence. Do not provide arithmetic results; use deterministic workbench. No extra keys required."""
 DOMAINS = {"design","process","production","quality","maintenance","knowledge"}
 TOOL_FIELDS={
     "design":{"hole_min","hole_max","shaft_min","shaft_max","unit"},
@@ -54,7 +58,9 @@ def request_messages(data):
     if sum(len(m["content"].encode("utf-8")) for m in history)>7000: raise ValueError("Conversation exceeds request budget")
     want_scene=data.get("want_scene",False)
     if type(want_scene) is not bool:raise ValueError("Invalid 3D request flag")
-    if want_scene:
+    if want_scene and data.get("image") is not None:
+        out[0]["content"]=SCENE_SYSTEM
+    elif want_scene:
         out[0]["content"] += "\nUser explicitly requests 3D diagnosis: include a compact assembly for an identifiable relevant mechanical product; link each proposed issue to existing part IDs. Keep 4-7 parts and 1-2 short steps if space is limited. If evidence is insufficient, return assembly null and explain why. Never substitute a benchmark."
     image=data.get("image")
     if image is not None:
@@ -77,7 +83,9 @@ def normalize(raw, has_image=False):
         if not valid_fields(tool["domain"],fields): tool=None
         else: tool={"domain":tool["domain"],"fields":fields}
     assembly=normalize_assembly(raw.get("assembly"))
-    notice="The proposed 3D scene did not pass validation. No new geometry was generated." if raw.get("assembly") is not None and assembly is None else ""
+    if assembly is None and isinstance(raw.get("assembly"),dict):
+        assembly=recover_scene(raw["assembly"])
+    notice="The proposed 3D scene did not pass validation. No new geometry was generated." if raw.get("assembly") is not None and assembly is None else "Some invalid correction stages were omitted. Geometry is conceptual." if assembly and assembly.get("partial") else ""
     if assembly and not has_image:
         for p in assembly["parts"]:
             if p["evidence"]=="visible": p["evidence"]="hypothetical"
@@ -159,7 +167,7 @@ def infer(messages, probe=False):
         if exc.code in (401,403):return 503,{"error":"AI provider credentials or model access rejected.","provider_status":exc.code,"reason":reason}
         return 502,{"error":"AI provider request failed.","provider_status":exc.code,"reason":reason}
     def finish(out,result,limits):
-        if "User explicitly requests 3D diagnosis" in messages[0]["content"] and not out.get("assembly"):
+        if "User explicitly requests 3D diagnosis" in messages[0]["content"] and not out.get("assembly") and not out.get("notice"):
             out["notice"]="No validated 3D scene was returned. The written answer is available; request additional views or try 3D generation again. Any previous scene is unchanged."
         out["model"]=result.get("model",MODEL);out["provider"]="Groq";out["latency_ms"]=round((time.monotonic()-started)*1000)
         return 200,{**out,"provider_limits":limits}
