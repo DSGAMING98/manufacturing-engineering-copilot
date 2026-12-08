@@ -15,6 +15,15 @@ function rotate(v,r){let [x,y,z]=v;const [a,b,c]=r.map(x=>x*Math.PI/180);[y,z]=[
 function mesh(shape){
  const v=[],f=[];const add=p=>{v.push(p);return v.length-1};
  if(shape==='box'){for(const z of [-.5,.5])for(const y of [-.5,.5])for(const x of [-.5,.5])add([x,y,z]);f.push([0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]);return {v,f}}
+ if(shape==='bearing'){
+  // Generic bearing envelope: two races and visible rolling elements, not a bearing specification.
+  function addMesh(m,transform){const offset=v.length;for(const p of m.v)add(transform(p));for(const face of m.f)f.push(face.map(i=>i+offset))}
+  function annulus(inner,outer){const offset=v.length,n=32;for(const rad of [outer,inner])for(const y of [-.5,.5])for(let i=0;i<n;i++){const t=2*Math.PI*i/n;add([rad*Math.cos(t),y,rad*Math.sin(t)])}for(let i=0;i<n;i++){const k=(i+1)%n;for(const face of [[i,k,n+k,n+i],[2*n+i,3*n+i,3*n+k,2*n+k],[i,2*n+i,2*n+k,k],[n+i,n+k,3*n+k,3*n+i]])f.push(face.map(x=>offset+x))}}
+  annulus(.405,.5);annulus(.22,.30);
+  const ball=mesh('sphere');
+  for(let i=0;i<10;i++){const t=2*Math.PI*i/10;addMesh(ball,p=>[.352*Math.cos(t)+p[0]*.098,p[1]*.66,.352*Math.sin(t)+p[2]*.098])}
+  return {v,f}
+ }
  const n=shape==='gear'?80:32;
  if(shape==='sphere'){const m=12;for(let j=0;j<=m;j++){const t=Math.PI*j/m;for(let i=0;i<n;i++){const q=2*Math.PI*i/n;add([.5*Math.sin(t)*Math.cos(q),.5*Math.cos(t),.5*Math.sin(t)*Math.sin(q)])}}for(let j=0;j<m;j++)for(let i=0;i<n;i++){const k=(i+1)%n;f.push([j*n+i,j*n+k,(j+1)*n+k,(j+1)*n+i])}return {v,f}}
  const ring=['ring','gear','bearing'].includes(shape),cone=shape==='cone';for(let j=0;j<(ring?4:2);j++){const y=j%2===0?-.5:.5,rad=j>=2?.28:cone&&j===1?0:.5;for(let i=0;i<n;i++){const t=2*Math.PI*i/n;const rr=shape==='gear'&&j<2&&i%4>=2?rad*.83:rad;add([rr*Math.cos(t),y,rr*Math.sin(t)])}}

@@ -34,3 +34,10 @@ jobs:
           Path('/tmp/copilot4-inline.js').write_text(script)
           PY
           node --check /tmp/copilot4-inline.js
+
+      - name: Browser smoke test (no AI calls)
+        run: |
+          set -e
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --dump-dom "file://$PWD/tests/assembly-browser.html" > /tmp/assembly-browser.html
+          grep 'data-result="pass"' /tmp/assembly-browser.html >/dev/null || { grep 'id="result"' /tmp/assembly-browser.html; exit 1; }
+          echo 'Both real-browser diagnostic benchmark flows passed.'
