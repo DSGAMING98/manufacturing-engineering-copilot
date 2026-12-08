@@ -75,7 +75,15 @@ def infer(messages):
         return 200, {**out,"provider_limits":limits}
     except urllib.error.HTTPError as exc:
         if exc.code==429: return 429,{"error":"AI provider quota reached. Try again later or use manufacturing tools.","provider_status":429}
-        if exc.code in (401,403): return 503,{"error":"AI provider credentials or model access rejected.","provider_status":exc.code}
+        if exc.code in (401,403):
+            reason="unclassified_provider_denial"
+            try:
+                err=json.loads(exc.read(8192)).get("error",{})
+                code=err.get("code")
+                if code in ("model_terms_required","model_permission_blocked_org","model_permission_blocked_project","invalid_api_key","organization_restricted","project_restricted","account_deactivated","model_not_found","model_decommissioned","permissions_error","access_denied"): reason=code
+                elif err.get("type")=="permissions_error": reason="permissions_error"
+            except (ValueError,AttributeError,TypeError): pass
+            return 503,{"error":"AI provider credentials or model access rejected.","provider_status":exc.code,"reason":reason}
         return 502,{"error":"AI provider request failed.","provider_status":exc.code}
     except (OSError,ValueError,KeyError,IndexError,TypeError):
         return 502,{"error":"AI provider did not return a usable answer. Retry with a shorter question or use manufacturing tools."}
