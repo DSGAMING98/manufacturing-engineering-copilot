@@ -78,7 +78,7 @@ def provider_diagnostic():
         return 503,{"catalog_access":False,"provider_status":exc.code,"response_kind":kind,"edge_denial":b"cloudflare" in raw.lower(),"region_denial":b"region" in raw.lower() or b"country" in raw.lower()}
     except (OSError,ValueError,TypeError):return 502,{"catalog_access":False,"reason":"network_or_response_error"}
 
-def infer(messages):
+def infer(messages, probe=False):
     key=os.environ.get("GROQ_API_KEY","").strip()
     if not key: return 503,{"error":"Engineering AI is not configured."}
     payload={"model":MODEL,"messages":messages,"response_format":{"type":"json_object"},"max_completion_tokens":MAX_COMPLETION,"temperature":0.7,"reasoning_effort":"none"}
@@ -102,7 +102,17 @@ def infer(messages):
                 elif err.get("type")=="permissions_error": reason="permissions_error"
             except (ValueError,AttributeError,TypeError): pass
             return 503,{"error":"AI provider credentials or model access rejected.","provider_status":exc.code,"reason":reason}
-        return 502,{"error":"AI provider request failed.","provider_status":exc.code}
+        failure={"error":"AI provider request failed.","provider_status":exc.code}
+        if probe:
+            try:
+                e=json.loads(exc.read(8192)).get("error",{})
+                # Only fixed synthetic test prompts reach this branch; never echo arbitrary response text.
+                message=str(e.get("message","")).lower()
+                failure["diagnostic"]={k:k in message for k in ("reasoning","temperature","json","token","image","format","message","schema","unsupported","invalid","quota","limit","base64")}
+                code=e.get("code")
+                failure["code"]=code if code in ("invalid_request_error","json_validate_failed","invalid_value","context_length_exceeded","invalid_image","model_not_found","invalid_image_format","image_parse_error","rate_limit_exceeded") else "unclassified"
+            except (ValueError,TypeError,AttributeError):failure["code"]="non_json"
+        return 502,failure
     except (OSError,ValueError,KeyError,IndexError,TypeError):
         return 502,{"error":"AI provider did not return a usable answer. Retry with a shorter question or use manufacturing tools."}
 
@@ -143,7 +153,7 @@ class handler(BaseHTTPRequestHandler):
             if probe=="probe=followup": h=[{"role":"user","content":"My magnetic wireless smartwatch charger gets hot."},{"role":"assistant","content":"Possible losses include alignment and coil coupling. Does heat depend on placement?"},*h]
             data={"messages":h}
             if probe=="probe=sketch": data["image"]=synthetic_sketch()
-            code,out=infer(request_messages(data));return self.reply(code,out)
+            code,out=infer(request_messages(data),probe=True);return self.reply(code,out)
         self.reply(200,{"version":"4.0","provider":"Groq","model":MODEL,"configured":bool(os.environ.get("GROQ_API_KEY")),"byok":False,"image_input":True,"rate_limit":"best_effort_instance_plus_provider"})
     def do_POST(self):
         if self.headers.get("Content-Type","").split(";")[0].lower()!="application/json": return self.reply(415,{"error":"JSON required"})
