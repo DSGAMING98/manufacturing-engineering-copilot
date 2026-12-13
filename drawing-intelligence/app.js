@@ -167,3 +167,28 @@ $('stlOriginal').onclick=()=>{if(models)download('original-mm.stl',Engine.stl(mo
 $('walkPrev').onclick=()=>{stopWalk();walkStep=Math.max(0,walkStep-1);studioFocus=false;draw()};$('walkNext').onclick=()=>{stopWalk();walkStep=Math.min(studioStages.length-1,walkStep+1);studioFocus=false;draw()};$('walkPlay').onclick=()=>{if(!models)return;if(walkTimer){stopWalk();return;}walkStep=0;studioFocus=false;draw();$('walkPlay').textContent='Pause walkthrough';walkTimer=setInterval(()=>{if(walkStep>=studioStages.length-1){stopWalk();return;}walkStep++;studioFocus=false;draw()},3500)};
 $('walkFocus').onclick=()=>{studioFocus=!studioFocus;draw()};$('walkReset').onclick=()=>{studioFocus=false;yaw=-.65;pitch=.55;zoom=1;draw()};$('walkExport').onclick=()=>{if(models&&studioMeshes[walkStep])download('correction-stage-'+(walkStep+1)+'-mm.stl',Engine.stl(studioMeshes[walkStep]),'text/plain')};
 renderFields();
+
+
+/* One-time, user-confirmed handoff from the 4.0 conversation. */
+(async function restoreCopilot4(){
+ let raw;try{raw=sessionStorage.getItem('mfg4-handoff');sessionStorage.removeItem('mfg4-handoff')}catch(e){return}
+ if(!raw)return;
+ try{
+ const d=JSON.parse(raw);
+ if(!Object.hasOwn(Engine.specs,d.family))throw Error('Unsupported family');
+ Engine.validate(d.family,d.dims);
+ if(d.image){
+  if(!/^data:image\/jpeg;base64,/.test(d.image))throw Error('Invalid transferred visual copy');
+  const blob=await (await fetch(d.image)).blob();
+  await loadDrawing(new File([blob],String(d.originalName||'drawing')+' (compressed copy).jpg',{type:'image/jpeg'}));
+  agentGeneration++; // Discard OCR that began before the confirmed handoff.
+  $('fileInfo').textContent+=' • compressed copy from Copilot 4.0';
+ }
+ $('kind').value=d.family;renderFields(d.dims);
+ $('material').value=typeof d.material==='string'?d.material.slice(0,200):'';
+ $('load').value=typeof d.load==='string'?d.load.slice(0,500):'';
+ $('notes').value='User-confirmed dimensions transferred from engineering chat. AI interpretation is not a verified drawing reconstruction.';
+ $('confirm').disabled=false;$('analyze').disabled=false;$('confirm').checked=true;$('analyze').click();
+ $('agentStatus').textContent='Transferred user-confirmed dimensions. Review the geometry and independent verification requirements.';
+ }catch(e){$('error').textContent='Could not restore Copilot 4.0 geometry: '+e.message}
+})();

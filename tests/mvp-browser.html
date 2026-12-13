@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body data-result="pending"><iframe id="app" width="390" height="800"></iframe><pre id="result"></pre><script>
+(async()=>{const assert=(v,m)=>{if(!v)throw Error(m)};const pause=ms=>new Promise(r=>setTimeout(r,ms));const frame=document.getElementById('app');
+try{
+ const html=await (await fetch('/copilot4/index.html')).text();
+ const mock='<script>window.calls=[];window.mode="ok";window.fetch=async(p,o)=>{if(p==="/api/chat"&&!o)return new Response(JSON.stringify({configured:true}));if(p==="/api/chat"){const data=JSON.parse(o.body);calls.push(data);await new Promise(r=>setTimeout(r,50));if(mode==="quota")return new Response(JSON.stringify({error:"Quota",retry_after_seconds:60}),{status:429});return new Response(JSON.stringify({answer:"Mock engineering answer",assembly:mode==="ok"?AssemblyViewer.benchmarks.gearbox:null,mode:"multimodal_llm",notice:mode==="invalid"?"Invalid geometry rejected.":""}));}return new Response(JSON.stringify({report:"Deterministic result",citations:[]}))};window.confirm=()=>true;<\/script>';
+ frame.srcdoc=html.replace('<script>\n\'use strict\';',mock+'<script>\n\'use strict\';');await new Promise(r=>frame.onload=r);
+ const w=frame.contentWindow,d=w.document,$=id=>d.getElementById(id),click=id=>$(id).click();
+ $('question').value='Diagnose gearbox';click('send');assert(w.calls.length===0,'consent enforcement');
+ $('consent').checked=true;click('send');$('question').value='new unsent draft';await pause(120);assert(w.calls.length===1,'single send');assert($('question').value==='new unsent draft','draft preserved');assert(!$('assembly-view').hidden,'chat to scene');
+ w.mode='invalid';$('question').value='followup';click('send');await pause(120);assert(!$('assembly-view').hidden,'existing scene retained');assert(w.calls[1].messages.length===3,'alternating context');assert($('status').textContent.includes('Invalid geometry'),'notice displayed');
+ w.mode='quota';$('question').value='quota draft';click('send');await pause(120);assert($('send').disabled,'429 disables send');assert($('question').value==='quota draft','quota draft retained');assert(!$('assembly-view').hidden,'quota scene retained');
+ click('demoBearing');assert($('assembly-view').textContent.includes('synthetic seating benchmark'),'local benchmark usable on quota');
+ click('reset');assert($('question').value==='','reset');assert($('assembly-view')===null||$('assembly-view').hidden,'scene cleared');assert(w.calls.length===3,'no cloud calls for benchmark/reset');
+ assert(d.documentElement.scrollWidth<=d.documentElement.clientWidth+4,'mobile horizontal overflow');
+ document.body.dataset.result='pass';document.getElementById('result').textContent='MVP chat integration checks passed';
+}catch(e){document.body.dataset.result='fail';document.getElementById('result').textContent=e.stack||e.message}})();
+</script></body></html>
