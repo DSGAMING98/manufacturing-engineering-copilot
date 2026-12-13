@@ -17,6 +17,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_assembly_scene.py
       - run: python -m unittest discover -s tests -p test_chat_quota.py
       - run: python -m unittest discover -s tests -p test_mvp_audit.py
+      - run: python -m unittest discover -s tests -p test_version_navigation.py
       - run: python -m py_compile api/chat.py phase5/assembly_scene.py
       - run: |
           python - <<'PY'
