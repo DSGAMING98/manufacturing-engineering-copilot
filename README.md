@@ -1,14 +1,67 @@
-# MFG Copilot 3.0
+<div align="center">
 
-**Agentic multimodal manufacturing engineering design review and 3D risk-mitigation research prototype.**
+<img src="phase5/web/mfg-copilot-logo.png" alt="MFG Copilot" width="160"/>
 
-[Engineering Agent 3.0](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
+# MFG COPILOT
 
-**4.0 chat version (latest commit with a AI Agent)**: https://manufacturing-engineering-copilot-35opwpn7a.vercel.app/
+### From engineering evidence to actionable design insight.
 
-**3.0 version**: https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence
+**Manufacturing intelligence · Multimodal AI · Interactive 3D engineering**
 
-**Original Version** https://manufacturing-engineering-copilot.vercel.app/
+![Python](https://img.shields.io/badge/Python-Engineering-3776AB?logo=python&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-3D%20Workspace-F7DF1E?logo=javascript&logoColor=black)
+![Vercel](https://img.shields.io/badge/Vercel-Web%20Deployment-000000?logo=vercel)
+![License](https://img.shields.io/badge/License-MIT-22A06B)
+![Status](https://img.shields.io/badge/Status-Research%20Prototype-orange)
+
+[**Launch 4.0 Preview**](https://manufacturing-engineering-copilot-35opwpn7a.vercel.app/copilot4) · [**Launch 3.0**](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [**Original Workbench**](https://manufacturing-engineering-copilot.vercel.app/)
+
+</div>
+
+---
+
+## One platform. Three generations.
+
+MFG Copilot brings engineering calculations, observed-data machine learning, drawing interpretation and interactive geometric review into a unified research direction. Its purpose is to help engineers investigate problems, visualize candidate corrections and identify the measurements needed to validate them.
+
+| Edition | Experience | Access |
+| :--- | :--- | :--- |
+| **4.0 · AI Engineering Copilot** | Conversational multimodal engineering assistant, approximate assembly visualization, exploded views and staged corrective concepts | [Open preview](https://manufacturing-engineering-copilot-35opwpn7a.vercel.app/copilot4) |
+| **3.0 · Drawing Intelligence** | Dimension-confirmed parametric geometry, feature-level corrections, cutaway views and mesh exports | [Open workspace](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) |
+| **1.0 · Original Workbench** | Deterministic engineering calculators, document evidence and observed-data ML | [Open workbench](https://manufacturing-engineering-copilot.vercel.app/) |
+
+> **Deployment note:** 4.0 is a preview, separate from the stable production workspaces. Preview access may require Vercel authentication, and AI inference is subject to provider availability and quotas.
+
+## Engineering workflow
+
+```mermaid
+flowchart LR
+    A[Engineering question or drawing] --> B[Interpret and clarify]
+    B --> C[Deterministic calculations]
+    B --> D[Geometric review]
+    B --> E[Evidence and ML]
+    C --> F[Engineering findings]
+    D --> F
+    E --> F
+    F --> G[Human verification]
+```
+
+## Research at a glance
+
+| Observed records | Steel classification | SECOM risk discrimination |
+| :---: | :---: | :---: |
+| **3,508** | **80.21% accuracy** | **79.64% ROC-AUC** |
+
+These are separate locked-test results for distinct ML tasks, not measures of AI chat or 3D reconstruction accuracy. Detailed confidence intervals, methodology and reproducibility instructions are provided below.
+
+## Release evolution
+
+### 4.0 · Conversational engineering preview
+
+- Text and image-assisted engineering discussion.
+- Interactive approximate assembly geometry, selectable parts, exploded views and staged modification concepts.
+- Deterministic calculation tools remain separate from language-model reasoning.
+- Geometry inferred from photographs is illustrative, not a dimensionally verified CAD reconstruction. Suspected faults require inspection and measurement.
 
 ### Complex geometry expansion (3.0)
 
@@ -54,7 +107,6 @@ document evidence, and observed-data machine learning.
 [Data sources](real_models/DATA_SOURCES.md) ·
 [Research readiness](IEEE_READINESS.md)
 
-![MFG Copilot logo](phase5/web/mfg-copilot-logo.png)
 
 ## Current research claim
 
