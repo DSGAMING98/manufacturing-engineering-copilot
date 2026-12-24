@@ -4,8 +4,10 @@
 
 [Engineering Agent 3.0](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) · [Drawing workspace setup and limitations](docs/DRAWING_INTELLIGENCE.md)
 
-**4.0 chat version**: https://manufacturing-engineering-copilot-35opwpn7a.vercel.app/
+**4.0 chat version (latest commit with a AI Agent)**: https://manufacturing-engineering-copilot-35opwpn7a.vercel.app/
+
 **3.0 version**: https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence
+
 **Original Version** https://manufacturing-engineering-copilot.vercel.app/
 
 ### Complex geometry expansion (3.0)
