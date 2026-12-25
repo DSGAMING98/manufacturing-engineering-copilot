@@ -1,0 +1,22 @@
+import unittest
+from phase5.assembly_scene import normalize_assembly
+class SceneTest(unittest.TestCase):
+ def test_scene(self):
+  p={"id":"a","name":"part","shape":"ring","size":[1,1,1],"position":[0,0,0],"rotation":[0,0,0],"evidence":"hypothetical"}
+  a={"title":"test","parts":[p],"steps":[{"title":"align","action":"inspect","verify":"measure","targets":["a"],"edits":[{"id":"a","position":[0,1,0]}]}]}
+  self.assertIsNotNone(normalize_assembly(a))
+  a["steps"][0]["edits"][0]["id"]="missing"
+  self.assertIsNone(normalize_assembly(a))
+ def test_bad(self):
+  self.assertIsNone(normalize_assembly({"title":"bad","parts":[{"shape":"malicious"}]}))
+if __name__=="__main__": unittest.main()
+
+class DiagnosticTest(unittest.TestCase):
+ def test_evidence_and_fields(self):
+  from phase5.assembly_scene import normalize_assembly
+  p={"id":"gear","name":"Gear","shape":"gear","size":[2,1,2],"position":[0,0,0],"evidence":"hypothetical"}
+  s={"title":"Offset","problem":"Possible axial gap","impact":"Uneven contact","evidence":"suspected","action":"Measure","verify":"Check spec","targets":["gear"],"edits":[]}
+  out=normalize_assembly({"title":"Test","parts":[p],"steps":[s]})
+  self.assertEqual(out["steps"][0]["problem"],"Possible axial gap")
+  self.assertEqual(out["steps"][0]["evidence"],"suspected")
+  s["evidence"]="guaranteed";self.assertEqual(normalize_assembly({"title":"Test","parts":[p],"steps":[s]})["steps"][0]["evidence"],"suspected")
