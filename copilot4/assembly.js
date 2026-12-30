@@ -139,7 +139,7 @@ function mount(container,a){
  const homePitch=a.parts.some(p=>p.shape==='wheel_rim')?42:25;pitch=homePitch;
  let playing=false,progress=0,raf=0,lastTick=0,lastPaint=0,playAll=true,rate=1;
  const STAGE_MS=5800,meshCache=new Map();
- container.classList.add('repair-studio');disposers.set(container,()=>{playing=false;cancelAnimationFrame(raf)});
+ container.classList.add('repair-studio');
  const heading=el('h3',a.title),warning=el('p','Conceptual 3D · illustrative proportions, no collision or stress validation. Verify with approved engineering procedures.'),canvas=el('canvas'),controls=el('div'),list=el('div'),info=el('div'),slider=el('input'),stageLabel=el('strong'),timeline=el('div'),modes=el('div');
  canvas.width=1000;canvas.height=650;canvas.tabIndex=0;canvas.setAttribute('aria-label','Interactive 3D diagnosis; drag to orbit, wheel to zoom.');canvas.style.cssText='width:100%;height:auto;background:#17272d;border-radius:10px;touch-action:none;cursor:grab;display:block';
  controls.className='row';modes.className='row';timeline.className='row';warning.className='small';list.className='row';info.className='card';slider.type='range';slider.min=0;slider.max=100;slider.value=0;slider.setAttribute('aria-label','Explode assembly');slider.style.width='100%';
@@ -152,7 +152,10 @@ function mount(container,a){
  const isolate=btn('Isolate part',()=>{if(selected){isolated=!isolated;zoom=1;refresh()}}),hyp=btn('Hide hypothetical',()=>{hidden=!hidden;refresh()});
  const exploded=btn('Fully exploded',()=>{explode=1;slider.value=100;zoom=1;refresh()}),fit=btn('Fit to view',()=>{zoom=1;refresh()}),labelToggle=btn('Hide part numbers',()=>{labels=!labels;refresh()}),ghost=btn('Solid housing',()=>{ghostHousing=!ghostHousing;refresh()});
  const download=btn('Export scene JSON',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));const l=el('a');l.href=u;l.download='conceptual-assembly.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),500)});
- const save=btn('Presentation mode',()=>{if(container.requestFullscreen&&!document.fullscreenElement)container.requestFullscreen().catch(()=>{container.scrollIntoView({block:'start'})});else if(document.fullscreenElement)document.exitFullscreen()});
+ const present=on=>{container.classList.toggle('presenting',on);save.textContent=on?'Exit presentation':'Presentation mode';save.setAttribute('aria-pressed',String(on));if(on)container.scrollTop=0};
+ const save=btn('Presentation mode',()=>present(!container.classList.contains('presenting')));
+ save.className='primary';const exitOnEsc=e=>{if(e.key==='Escape'&&container.classList.contains('presenting')){e.preventDefault();present(false);save.focus()}};
+ document.addEventListener('keydown',exitOnEsc);disposers.set(container,()=>{playing=false;cancelAnimationFrame(raf);document.removeEventListener('keydown',exitOnEsc);container.classList.remove('presenting')});
  const layout=el('div'),visual=el('div'),sidebar=el('div'),player=el('div'),transport=el('div'),phaseText=el('div'),seek=el('input'),agenda=el('div'),activePhase=el('span'),fullPlan=el('details');
  layout.className='repair-layout';visual.className='repair-visual';sidebar.className='repair-plan';player.className='repair-player';transport.className='row';phaseText.className='repair-phase';agenda.className='repair-agenda';
  heading.className='repair-title';stageLabel.className='repair-stage';stageLabel.setAttribute('aria-live','polite');
@@ -166,9 +169,9 @@ function mount(container,a){
  const speed=btn('1× speed',()=>{rate=rate===1?1.5:rate===1.5?.75:1;speed.textContent=rate+'× speed'});
  const printPlan=btn('Export repair plan',()=>{const u=URL.createObjectURL(new Blob([planText(a)],{type:'text/plain;charset=utf-8'}));const l=el('a');l.href=u;l.download='engineering-repair-plan.txt';l.click();setTimeout(()=>URL.revokeObjectURL(u),500)});
  seek.oninput=()=>{if(!a.steps.length)return;stop();mode='animation';const absolute=Number(seek.value)/1000*a.steps.length;issue=Math.min(a.steps.length-1,Math.floor(absolute));progress=absolute-issue;isolated=false;hidden=false;explode=0;slider.value=0;refresh()};
- phaseText.append(activePhase);player.append(phaseText,seek,transport);transport.append(playback,replay,speed,save);
- modes.append(problem,fix,compare,assembled);controls.append(exploded,fit,reset,isolate,hyp,labelToggle,ghost,download);visual.append(stageLabel,timeline,modes,canvas,el('label','Exploded view'),slider,player,controls,list);const complete=el('div');complete.className='full-repair-plan';a.steps.forEach((_,i)=>{const d=diagnosis(a,i),section=el('section');section.append(el('h4',(i+1)+'. '+d.title),el('p',d.action));if(d.procedure?.length){const ol=el('ol');for(const action of d.procedure)ol.append(el('li',action));section.append(ol)}section.append(el('b','Verify'),el('p',d.verify));complete.append(section)});fullPlan.append(el('summary','Read all repair steps'),complete);sidebar.append(el('h3','Repair agenda'),agenda,info,fullPlan,printPlan);layout.append(visual,sidebar);container.append(heading,warning,layout);player.hidden=!a.steps.length;
- if(!a.steps.length)controls.append(save);
+ phaseText.append(activePhase);player.append(phaseText,seek,transport);transport.append(playback,replay,speed);
+ modes.append(problem,fix,compare,assembled);controls.append(exploded,fit,reset,isolate,hyp,labelToggle,ghost,download);visual.append(stageLabel,timeline,modes,player,canvas,el('label','Exploded view'),slider,controls,list);const complete=el('div');complete.className='full-repair-plan';a.steps.forEach((_,i)=>{const d=diagnosis(a,i),section=el('section');section.append(el('h4',(i+1)+'. '+d.title),el('p',d.action));if(d.procedure?.length){const ol=el('ol');for(const action of d.procedure)ol.append(el('li',action));section.append(ol)}section.append(el('b','Verify'),el('p',d.verify));complete.append(section)});fullPlan.append(el('summary','Read all repair steps'),complete);sidebar.append(el('h3','Repair agenda'),agenda,info,fullPlan,printPlan);layout.append(visual,sidebar);const headbar=el('div');headbar.className='repair-headbar';headbar.append(heading,save);container.append(headbar,warning,layout);player.hidden=!a.steps.length;
+ 
  function updatePlayer(){
   const f=frameAt(a,issue,progress);
   activePhase.textContent=mode==='animation'?'Step '+(issue+1)+' of '+a.steps.length+' · '+f.label:'Ready · '+a.steps.length+' repair stage'+(a.steps.length===1?'':'s');

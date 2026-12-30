@@ -22,7 +22,7 @@ try {
   button('Show proposed fix').click();
   assert(pixelCount(canvas,239,180,95)>20,'inspection marker amber');
   button('Fully exploded').click();
-  assert(app.querySelector('input[type=range]').value==='100','explode control');
+  assert(app.querySelector('input[aria-label="Explode assembly"]').value==='100','explode control');
   button('Original assembly').click();
   assert(button('Original assembly').getAttribute('aria-pressed')==='true','original mode');
  }
@@ -38,7 +38,7 @@ try {
  assert(app.textContent.includes('Geometry change illustrates a candidate correction'),'conditional geometry notice');
  scrubTo(940);assert(app.querySelector('.repair-phase').textContent.includes('Verify against specification'),'third stage verification');
  button('Animate this step').click();assert(button('Pause'),'play starts');button('Pause').click();assert(button('Resume sequence'),'pause restores resume');
- assert(button('Export repair plan'),'text plan export');
+ assert(button('Export repair plan'),'text plan export');button('Presentation mode').click();assert(app.classList.contains('presenting'),'presentation opens without native fullscreen');button('Exit presentation').click();assert(!app.classList.contains('presenting'),'presentation closes');
  A.unmount(app);
  assert(JSON.stringify(A.benchmarks)===original,'source geometry immutable');
  document.body.dataset.result='pass';document.getElementById('result').textContent='All three browser benchmark flows passed including animation scrub and text plan';
