@@ -34,7 +34,7 @@ try {
  scrubTo(500);assert(app.querySelector('.repair-phase').textContent.includes('replacement'),'replacement phase synchronized');
  assert(app.querySelector('.repair-section.active-phase').dataset.phase==='intervention','active written intervention');
  assert(app.textContent.includes('correct replacement assembly'),'replacement procedure visible');
- scrubTo(640);assert(app.querySelector('.repair-section.active-phase').dataset.phase==='verify','active written acceptance');
+ scrubTo(640);assert(app.querySelector('.repair-section.active-phase').dataset.phase==='verify','active written acceptance');assert(app.querySelector('.card').dataset.mode==='animation','animation phase mode published');
  assert(app.textContent.includes('Geometry change illustrates a candidate correction'),'conditional geometry notice');
  scrubTo(940);assert(app.querySelector('.repair-phase').textContent.includes('Verify against specification'),'third stage verification');
  button('Animate this step').click();assert(button('Pause'),'play starts');button('Pause').click();assert(button('Resume sequence'),'pause restores resume');

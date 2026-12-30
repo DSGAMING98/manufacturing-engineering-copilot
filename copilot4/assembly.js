@@ -138,7 +138,7 @@ function mount(container,a){
  let issue=0,mode=a.steps.length?'issue':'assembly',explode=0,yaw=-35,pitch=25,zoom=1,selected=null,isolated=false,drag=null,hidden=false,labels=true,ghostHousing=true;
  const homePitch=a.parts.some(p=>p.shape==='wheel_rim')?42:25;pitch=homePitch;
  let playing=false,progress=0,raf=0,lastTick=0,lastPaint=0,playAll=true,rate=1;
- const STAGE_MS=5800,meshCache=new Map();
+ const STAGE_MS=8000,meshCache=new Map();
  container.classList.add('repair-studio');
  const heading=el('h3',a.title),warning=el('p','Conceptual 3D · illustrative proportions, no collision or stress validation. Verify with approved engineering procedures.'),canvas=el('canvas'),controls=el('div'),list=el('div'),info=el('div'),slider=el('input'),stageLabel=el('strong'),timeline=el('div'),modes=el('div');
  canvas.width=1000;canvas.height=650;canvas.tabIndex=0;canvas.setAttribute('aria-label','Interactive 3D diagnosis; drag to orbit, wheel to zoom.');canvas.style.cssText='width:100%;height:auto;background:#17272d;border-radius:10px;touch-action:none;cursor:grab;display:block';
@@ -179,7 +179,7 @@ function mount(container,a){
   playback.textContent=playing?'Pause':mode==='animation'&&progress<1?'Resume sequence':'Play repair sequence';
   playback.setAttribute('aria-pressed',String(playing));
   const phase=mode==='animation'?f.phase:mode==='fix'?'verify':'inspect';
-  info.dataset.phase=phase;
+  info.dataset.phase=phase;info.dataset.mode=mode;
   info.querySelectorAll('[data-phase]').forEach(x=>x.classList.toggle('active-phase',x.dataset.phase===phase));
  }
  function tick(now){
@@ -220,9 +220,9 @@ function mount(container,a){
   if(labels){const used=[];const positions=[[0,-24],[24,-24],[-24,-24],[28,0],[-28,0],[0,24],[24,24],[-24,24],[0,-48],[48,0],[-48,0],[0,48]];const ranked=local.slice().sort((a,b)=>Number(targets.has(b.id))-Number(targets.has(a.id))||b.z-a.z);for(const h of ranked){if(targets.has(h.id))continue;const candidate=positions.map(([dx,dy])=>[h.x+dx,h.y+dy]).find(([x,y])=>x>=16&&x<=W-16&&y>=captionH+16&&y<=H-38&&used.every(([u,v])=>Math.hypot(u-x,v-y)>=29));if(!candidate)continue;const [x,y]=candidate;used.push(candidate);ctx.strokeStyle=h.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(h.x,h.y);ctx.lineTo(x,y);ctx.stroke();ctx.fillStyle=h.color;ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#17272d';ctx.fillText(String(h.num),x,y);ctx.textAlign='left';ctx.textBaseline='alphabetic';h.badge=[x,y]}}
   if(active){
    const marked=local.filter(h=>targets.has(h.id));const boxX=12,boxW=W-24,boxY=12,boxH=116;
-   for(let j=0;j<marked.length;j++){const h=marked[j],x=boxX+boxW*(j+1)/(marked.length+1);ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,boxY+boxH);ctx.lineTo(x,boxY+boxH+9);ctx.lineTo(h.x,h.y);ctx.stroke();ctx.beginPath();ctx.arc(h.x,h.y,8,0,Math.PI*2);ctx.fillStyle='#17272d';ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(h.x,h.y,3.5,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();h.badge=[h.x,h.y]}
+   for(let j=0;j<marked.length;j++){const h=marked[j],x=boxX+boxW*(j+1)/(marked.length+1);ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,boxY+boxH);ctx.lineTo(x,boxY+boxH+9);ctx.lineTo(h.x,h.y);ctx.stroke();ctx.beginPath();ctx.arc(h.x,h.y,8,0,Math.PI*2);ctx.fillStyle='#17272d';ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(h.x,h.y,3.5,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();if(kind==='animation'&&phase==='inspect'){ctx.globalAlpha=.5;ctx.beginPath();ctx.arc(h.x,h.y,12+4*Math.sin(progress*36),0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}h.badge=[h.x,h.y]}
    ctx.fillStyle='#101c22';ctx.fillRect(boxX,boxY,boxW,boxH);ctx.strokeStyle=accent;ctx.strokeRect(boxX,boxY,boxW,boxH);
-   ctx.fillStyle=accent;ctx.font='bold 13px system-ui';ctx.fillText(kind==='animation'&&phase==='intervention'?(operation(d)==='replace'?'ILLUSTRATIVE REPLACEMENT • NOT VERIFIED':changed?'PROPOSED MOTION • NOT VERIFIED':'INSPECTION • NO GEOMETRY CHANGE'):isFix?(changed?'PROPOSED FIX • NOT VERIFIED':'RECOMMENDED ACTION • NO GEOMETRY CHANGE'):(d.evidence==='reported'?'REPORTED ISSUE':d.evidence==='visible_anomaly'?'VISIBLE ANOMALY • UNVERIFIED':'SUSPECTED ISSUE'),boxX+10,boxY+19);
+   ctx.fillStyle=accent;ctx.font='bold 13px system-ui';ctx.fillText(kind==='animation'&&phase==='verify'?'VERIFICATION REQUIRED • NOT PERFORMED':kind==='animation'&&phase==='intervention'?(operation(d)==='replace'?'ILLUSTRATIVE REPLACEMENT • NOT VERIFIED':changed?'PROPOSED MOTION • NOT VERIFIED':'INSPECTION • NO GEOMETRY CHANGE'):isFix?(changed?'PROPOSED FIX • NOT VERIFIED':'RECOMMENDED ACTION • NO GEOMETRY CHANGE'):(d.evidence==='reported'?'REPORTED ISSUE':d.evidence==='visible_anomaly'?'VISIBLE ANOMALY • UNVERIFIED':'SUSPECTED ISSUE'),boxX+10,boxY+19);
    ctx.font='bold 17px system-ui';ctx.fillStyle='#edf5f6';const titles=wrap(d.title,boxW-20,1);ctx.fillText(titles[0]||'',boxX+10,boxY+42);
    ctx.font='14px system-ui';ctx.fillStyle='#d6e5e9';const lines=wrap(kind==='animation'&&phase==='verify'?d.verify:isFix||kind==='animation'&&phase==='intervention'?d.action:d.problem,boxW-20,3);lines.forEach((l,i)=>ctx.fillText(l,boxX+10,boxY+64+i*17));
    if(!marked.length){ctx.fillStyle=accent;ctx.font='12px system-ui';ctx.fillText('No visible target in current view; show all parts.',boxX+10,H-34)}
