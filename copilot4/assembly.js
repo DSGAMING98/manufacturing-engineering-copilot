@@ -132,8 +132,44 @@ function planText(a){
  a.steps.forEach((s,i)=>{const d=diagnosis(a,i);lines.push('',(i+1)+'. '+s.title,'Affected: '+d.targets.map(id=>a.parts.find(p=>p.id===id)?.name).join(', '),'Evidence: '+d.evidence.replace('_',' '),'Issue: '+d.problem,'Impact: '+d.impact,'Proposed action: '+d.action);(s.procedure||[]).forEach((x,j)=>lines.push('  '+(j+1)+'. '+x));lines.push('Verification: '+d.verify)});
  return lines.join('\n')
 }
+// Compose the procedural wheel primitives on their intended shared axes.
+// This is a labeled, illustrative visual convention, not a physical fit solver.
+function prepareVisualScene(input){
+ const a=clone(input),parts=a.parts,changed=new Set();
+ const explicitEdit=(id,keys)=>a.steps.some(s=>s.edits.some(e=>e.id===id&&keys.some(k=>k in e)));
+ const sameCenter=(p,q)=>p.position.every((x,i)=>Math.abs(x-q.position[i])<1e-6);
+ const sameAxis=(p,q)=>{const u=rotate([0,1,0],p.rotation),v=rotate([0,1,0],q.rotation);return Math.abs(u.reduce((s,x,i)=>s+x*v[i],0))>.995};
+ const note=(p,t)=>{if(!(p.note||'').includes(t))p.note=((p.note||'')+' '+t).trim()};
+ for(const rim of parts.filter(p=>p.shape==='wheel_rim')){
+  const matches=parts.filter(p=>p.shape==='grousers'&&sameCenter(p,rim)&&sameAxis(p,rim));
+  if(matches.length===1&&!explicitEdit(rim.id,['size'])&&!explicitEdit(matches[0].id,['size'])){
+   const p=matches[0],size=[rim.size[0]/.912,rim.size[1],rim.size[2]/.912];
+   if(vector(size,.05,20)&&p.size.some((x,i)=>Math.abs(x-size[i])>1e-6)){
+    p.size=size;note(p,'Conceptual tread envelope fitted to the rim, not measured.');changed.add('tread envelope');
+   }
+  }
+  // Centered named axles should use the wheel axis unless alignment is itself an explicit proposed change.
+  const axles=parts.filter(p=>p.shape==='cylinder'&&/^(?:central |wheel )?axle(?: shaft)?$/i.test(p.name.trim())&&sameCenter(p,rim));
+  if(axles.length===1&&!explicitEdit(axles[0].id,['rotation','position'])&&!explicitEdit(rim.id,['rotation','position'])){
+   const p=axles[0];if(!sameAxis(p,rim)&&!/misalign|bend|bent|offset|skew/i.test(p.note||'')){
+    p.rotation=rim.rotation.slice();note(p,'Centered axle drawn on the shared wheel axis, not measured.');changed.add('axle axis');
+   }
+  }
+ }
+ for(const p of parts){
+  // Illustrate one representative location for a reported physical feature if the
+  // generator omitted the feature array. Never infer a feature from a normal/uncertain note.
+  const n=p.note||'',neg=/\b(no|not|without|possible|suspected|may|might|potential|unconfirmed)\b/i.test(n);
+  const reported=DAMAGE.has(p.shape)&&p.evidence!=='hypothetical'&&!neg&&((p.shape==='wheel_rim'&&/\bpunctur(?:e|es|ed)\b/i.test(n))||(p.shape==='grousers'&&/\b(?:bent|deformed)\b/i.test(n)));
+  if(reported&&!('damage'in p)){
+   p.damage=[3];note(p,'One representative damage sector shown; actual count and location are not measured.');changed.add('representative reported damage');
+  }
+ }
+ if(changed.size)a.visualConventions=[...new Set([...(Array.isArray(a.visualConventions)?a.visualConventions:[]),...changed])];
+ return a
+}
 function mount(container,a){
- if(!valid(a))throw Error('Invalid conceptual assembly');unmount(container);container.replaceChildren();
+ if(!valid(a))throw Error('Invalid conceptual assembly');a=prepareVisualScene(a);unmount(container);container.replaceChildren();
  const el=(tag,t)=>{const x=document.createElement(tag);if(t)x.textContent=t;return x},btn=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b};
  let issue=0,mode=a.steps.length?'issue':'assembly',explode=0,yaw=-35,pitch=25,zoom=1,selected=null,isolated=false,drag=null,hidden=false,labels=true,ghostHousing=true;
  const homePitch=a.parts.some(p=>p.shape==='wheel_rim')?42:25;pitch=homePitch;
@@ -142,7 +178,7 @@ function mount(container,a){
  container.classList.add('repair-studio');
  const heading=el('h3',a.title),warning=el('p','Conceptual 3D · illustrative proportions, no collision or stress validation. Verify with approved engineering procedures.'),canvas=el('canvas'),controls=el('div'),list=el('div'),info=el('div'),slider=el('input'),stageLabel=el('strong'),timeline=el('div'),modes=el('div');
  canvas.width=1000;canvas.height=650;canvas.tabIndex=0;canvas.setAttribute('aria-label','Interactive 3D diagnosis; drag to orbit, wheel to zoom.');canvas.style.cssText='width:100%;height:auto;background:#17272d;border-radius:10px;touch-action:none;cursor:grab;display:block';
- controls.className='row';modes.className='row';timeline.className='row';warning.className='small';list.className='row';info.className='card';slider.type='range';slider.min=0;slider.max=100;slider.value=0;slider.setAttribute('aria-label','Explode assembly');slider.style.width='100%';
+ controls.className='row';modes.className='row';timeline.className='row';warning.className='small';if(a.visualConventions?.length)warning.textContent+=' Procedural visual conventions: '+a.visualConventions.join(', ')+'.';list.className='row';info.className='card';slider.type='range';slider.min=0;slider.max=100;slider.value=0;slider.setAttribute('aria-label','Explode assembly');slider.style.width='100%';
  const stop=()=>{playing=false;cancelAnimationFrame(raf);raf=0;lastTick=0};
  const switchMode=m=>{stop();mode=m;isolated=false;explode=0;slider.value=0;zoom=1;refresh()};
  const problem=btn('Show issue',()=>switchMode('issue')),fix=btn('Show proposed fix',()=>switchMode('fix')),compare=btn('Compare issue / fix',()=>switchMode('compare')),assembled=btn('Original assembly',()=>switchMode('assembly'));
@@ -212,7 +248,7 @@ function mount(container,a){
    let point=camera(p.position);
    if(DAMAGE.has(p.shape)&&targets.has(p.id)){
     const ds=p.damage?.length?p.damage:stage(a,issue).find(q=>q.id===p.id)?.damage||[];
-    if(ds.length)point=ds.map(i=>{const t=(i+(p.shape==='wheel_rim'?1/3:0))*2*Math.PI/24;return camera(rotate([p.size[0]*.5*Math.cos(t),0,p.size[2]*.5*Math.sin(t)],p.rotation).map((x,k)=>x+p.position[k]))}).sort((a,b)=>b[2]-a[2])[0]
+    const sectors=ds.length?ds:Array.from({length:24},(_,i)=>i);point=sectors.map(i=>{const t=(i+(p.shape==='wheel_rim'?1/3:0))*2*Math.PI/24;return camera(rotate([p.size[0]*.5*Math.cos(t),0,p.size[2]*.5*Math.sin(t)],p.rotation).map((x,k)=>x+p.position[k]))}).sort((a,b)=>b[2]-a[2])[0]
    }
    const c=project(point);local.push({id:p.id,x:c[0],y:c[1],z:c[2],name:p.name,color,num:a.parts.findIndex(x=>x.id===p.id)+1});
   }
@@ -312,5 +348,5 @@ benchmarks.rover={title:'Rover wheel · synthetic damage and replacement benchma
  {title:'Illustrate replacement wheel shell',problem:'If damage exceeds approved limits, the wheel shell and attached grousers may need replacement.',impact:'Damaged shell and tread may compromise mobility; the proposed replacement is conditional.',evidence:'reported',targets:['rim','tread','hub'],operation:'replace',action:'Illustrate removing the damaged wheel structure and installing an undamaged approved assembly, if authorized.',procedure:['Obtain design authority approval and the correct replacement assembly.','Follow the approved replacement procedure using specified tooling and fasteners.','Inspect interfaces, mounting and adjacent suspension before return to service.'],verify:'Verify mounting, runout, clearance and wheel condition against the actual approved specifications.',edits:[{id:'rim',damage:[]},{id:'tread',damage:[]}]},
  {title:'Verify restored assembly',problem:'A new wheel silhouette cannot establish serviceability or fatigue life.',impact:'Incorrect seating or remaining suspension damage may still create risk.',evidence:'suspected',targets:['hub','axle','arm'],operation:'inspect',action:'Perform authorized acceptance checks; do not treat the animation as physical validation.',procedure:['Review the replacement inspection record.','Check alignment, clearances and motion using approved equipment.','Obtain qualified acceptance before service.'],verify:'Record actual inspection and acceptance results against the manufacturer criteria.',edits:[]}
  ]};
-const api={valid,stage,mesh,mount,unmount,example,fitBounds,layoutParts,diagnosis,states,hasChange,frameAt,planText,benchmarks};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AssemblyViewer=api;
+const api={valid,stage,mesh,mount,unmount,example,fitBounds,layoutParts,diagnosis,states,hasChange,frameAt,planText,prepareVisualScene,benchmarks};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AssemblyViewer=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

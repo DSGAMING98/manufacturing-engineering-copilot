@@ -24,3 +24,15 @@ assert(A.planText(rover).includes('Verification:'));assert(A.planText(rover).inc
 const malformed=structuredClone(rover);malformed.parts[0].damage=[24];assert(!A.valid(malformed));malformed.parts[0].damage=[1];malformed.steps[1].operation='inspect';assert(!A.valid(malformed));
 const gear=A.benchmarks.gearbox;const middle=A.frameAt(gear,0,.5).parts.find(p=>p.id==='gearB');assert(middle.position[2]>0&&middle.position[2]<.6,'adjustment interpolates');
 console.log('Wheel shell punctures, bent tread, shared axis, immutable playback, replacement and written plan tests passed');
+
+// Real failure pattern observed during live AI playtesting: equal tread/rim
+// diameters, missing puncture geometry and a centered axle rotated 90 degrees.
+const live=structuredClone(A.benchmarks.rover);
+live.parts[0].evidence='user_stated';live.parts[0].note='Punctured metallic rim';delete live.parts[0].damage;
+live.parts[1].size=live.parts[0].size.slice();live.parts.find(p=>p.id==='axle').position=[0,0,0];live.parts.find(p=>p.id==='axle').rotation=[90,0,0];live.parts.find(p=>p.id==='axle').note='Central axle cylinder';
+const fitted=A.prepareVisualScene(live),fr=fitted.parts[0],ft=fitted.parts[1],fa=fitted.parts.find(p=>p.id==='axle');
+assert.equal(fr.damage.length,1);assert(fr.note.includes('not measured'));assert(Math.abs(ft.size[0]*.456-fr.size[0]*.5)<1e-8);assert.deepEqual(fa.rotation,fr.rotation);
+assert.deepEqual(A.stage(fitted,2)[0].damage,[]);assert.equal(live.parts[0].damage,undefined);assert(A.valid(fitted));
+const uncertain=structuredClone(live);uncertain.parts[0].note='Possible puncture';assert.equal(A.prepareVisualScene(uncertain).parts[0].damage,undefined);
+const intentional=structuredClone(live);intentional.steps[1].edits.push({id:'axle',rotation:[0,0,0]});assert.deepEqual(A.prepareVisualScene(intentional).parts.find(p=>p.id==='axle').rotation,[90,0,0]);
+console.log('Live wheel regression: mating envelope, axle axis, representative reported damage, and no mutation passed');
