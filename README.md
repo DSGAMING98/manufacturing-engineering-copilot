@@ -324,3 +324,16 @@ required attribution remain separate and are documented above.
 ## Drawing Intelligence research workspace
 
 A bounded sketch-review and interactive 3D correction prototype: [open workspace](https://manufacturing-engineering-copilot.vercel.app/drawing-intelligence) after deployment. See [scope, configuration and validation](docs/DRAWING_INTELLIGENCE.md).
+
+
+## 4.0 showcase workflow
+
+The `release/mfg-copilot-4` preview includes a repair studio with procedural wheel rims, puncture sectors, chevron grousers, spoked hubs, generic gears and bearings. These are **illustrative relative-proportion models, not measured CAD or verified repairs**.
+
+- Generate a linked 3D diagnosis and chronological text procedure from an authorized photo or engineering description.
+- Select **Presentation mode**, then **Play repair sequence**. The active fault, candidate motion and corresponding written inspection, correction and acceptance stage are synchronized.
+- Use **Compare issue / fix**, orbit, zoom, explode and isolate to explain the model. Green proposed geometry is not certification of a successful repair.
+- **Export scene JSON** during rehearsal and **Load saved 3D scene** during the presentation if the AI provider is quota-limited. The saved scene is replayed locally, without any inference call. Export the text repair plan separately.
+- The clearly labeled synthetic rover-wheel, gearbox and bearing examples are built in and do not require Groq. They cannot diagnose an uploaded component.
+
+All three workspaces share the same navigation on this preview branch. The production branch remains unchanged until an authorized release.

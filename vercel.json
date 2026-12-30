@@ -2,12 +2,20 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/copilot4",
+      "destination": "/copilot4/index.html"
+    },
+    {
       "source": "/drawing-intelligence",
       "destination": "/drawing-intelligence/index.html"
     },
     {
-      "source": "/",
+      "source": "/workbench",
       "destination": "/phase5/web/index.html"
+    },
+    {
+      "source": "/",
+      "destination": "/copilot4/index.html"
     },
     {
       "source": "/app.js",
@@ -57,6 +65,9 @@
     },
     "api/drawing.py": {
       "maxDuration": 30
+    },
+    "api/chat.py": {
+      "maxDuration": 60
     }
   }
 }
