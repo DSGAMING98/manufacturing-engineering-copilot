@@ -15,7 +15,7 @@ class AuditTests(unittest.TestCase):
   a={"title":"Test","parts":[p],"steps":[step]}
   self.assertIsNone(normalize_assembly(a))
   result=normalize({"answer":"Test","assembly":a})
-  self.assertTrue(result["notice"]);self.assertIsNone(result["assembly"])
+  self.assertTrue(result["notice"]);self.assertTrue(result["assembly"]["partial"]);self.assertEqual(result["assembly"]["steps"],[])
   step["edits"]=[{"id":"s","position":[1,0,0]}]
   self.assertEqual(normalize_assembly(a)["steps"][0]["targets"],["s"])
   step["edits"]=[{"id":[],"position":[1,0,0]}]

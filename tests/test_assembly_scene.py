@@ -44,3 +44,18 @@ class RepairProcedureTest(unittest.TestCase):
   a=self.scene();a["steps"][0]["evidence"]="visible_anomaly";out=normalize({"answer":"test","assembly":a})
   self.assertEqual(out["assembly"]["parts"][0]["evidence"],"hypothetical")
   self.assertEqual(out["assembly"]["steps"][0]["evidence"],"suspected")
+
+class RecoveryTest(unittest.TestCase):
+ def test_partial_part_and_stage_recovery(self):
+  from phase5.assembly_scene import recover_scene
+  p={"id":"a","name":"Rim","shape":"wheel_rim","size":[9,3,9],"position":[0,0,0],"evidence":"reported","damage":[1]}
+  malformed={"id":"b","name":"Part","shape":"unsupported"}
+  s={"title":"Inspect","action":"Inspect","verify":"Compare","targets":["a"],"edits":[]}
+  out=recover_scene({"title":"Test","parts":[p,malformed],"steps":[s,{**s,"targets":["b"]}]})
+  self.assertEqual(len(out["parts"]),1);self.assertEqual(out["parts"][0]["evidence"],"user_stated")
+  self.assertEqual(len(out["steps"]),1);self.assertTrue(out["partial"])
+  out=recover_scene({"title":"Test","parts":[p],"steps":[{**s,"targets":["b"]}]})
+  self.assertEqual(out["steps"],[]);self.assertTrue(out["partial"])
+ def test_optional_nulls(self):
+  p={"id":"a","name":"Axle","shape":"cylinder","size":[1,3,1],"position":[0,0,0],"rotation":None,"evidence":None,"damage":[]}
+  a=normalize_assembly({"title":"Test","parts":[p],"steps":[]});self.assertIsNotNone(a);self.assertEqual(a["parts"][0]["evidence"],"hypothetical")

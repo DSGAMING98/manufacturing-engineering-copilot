@@ -4,7 +4,7 @@ from collections import deque
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler
 from api.drawing import check_image, clean_result, FIELDS
-from phase5.assembly_scene import normalize_assembly, recover_scene
+from phase5.assembly_scene import normalize_assembly, recover_scene, scene_summary
 MODEL = "qwen/qwen3.8-27b"
 LOCK = threading.Lock()
 CALLS = deque()
@@ -23,7 +23,7 @@ Return ONLY one JSON object, with assembly FIRST, answer LAST. Format example (s
 {"assembly":{"title":"Product","parts":[{"id":"p1","name":"Part name","shape":"cylinder","size":[1,3,1],"position":[0,0,0],"rotation":[0,0,0],"evidence":"visible","note":"Visible feature"}],"steps":[{"title":"Possible issue","problem":"What may be wrong","impact":"Why it matters","evidence":"suspected","targets":["p1"],"action":"Proposed inspection or correction","verify":"Check actual specifications","operation":"inspect","procedure":["Isolate equipment","Inspect and compare to specifications"],"edits":[]}]},"answer":"Concise photo observations and conditional diagnosis."}
 Allowed shapes box,cylinder,ring,sphere,cone,gear,bearing,tube,wheel_rim,grousers,spoked_hub; Y axis for axial shapes. Unique ASCII IDs. Size 3 positive numbers .05..20; position 3 numbers -20..20; rotation 3 degrees -360..360. Evidence visible,user_stated,hypothetical. Every step target must match a part id. Evidence suspected,reported,visible_anomaly. Edits only when geometrically justified; each edit {id,position/size/rotation/damage}. Empty edits for inspections or replacement with unchanged shape. Use short fields, never invent numerical measurements or simulation results. Gear teeth/bearing details illustrative. Prior assistant content not independent evidence. Do not provide arithmetic results; use deterministic workbench. No extra keys required."""
 SCENE_GEOMETRY = """
-Geometry and repair sequence: join mating parts using shared centers/axes and compatible envelopes; do not scatter them. For recognizable wheel assemblies use wheel_rim (thin open cylinder), grousers (24 illustrative chevrons), spoked_hub and axle cylinder, sharing center/rotation for wheel parts and size x/z. Set rim and grousers to nearly equal outer diameter and width, hub diameter about 93% of rim. Axis is local Y; rotate all coaxial parts together. tube is a thin open cylinder; ring is thick. Only wheel_rim and grousers accept optional damage: up to 8 distinct integers 0..23, illustrative sectors only (not measured locations/counts). Use damage only for visible/reported punctures or bends. For an explicitly proposed conditional replacement of damaged wheel structures, damage:[] in edits illustrates an undamaged candidate. Never imply physical repair by shrinking scratches or deleting unsupported damage. Use a few relevant stages in logical repair order, operation one of inspect, adjust, replace, repair. Inspect has no edits. Replace means conditional approved replacement, not a claim that it works; include only actually replaced IDs in edits or targets. For each stage give procedure: 2-3 concise ordered actions from isolation/inspection through the proposed correction; verify separately with a measurable acceptance criterion from the real specification, not invented values. Distinguish inspection, simulated motion and acceptance testing. Avoid detailed safety-critical repair instructions from photos; follow approved procedures and qualified review. For general scene requests use these same shapes and procedure fields.
+Geometry and repair sequence: join mating parts using shared centers/axes and compatible envelopes; do not scatter them. For recognizable wheel assemblies use wheel_rim (thin open cylinder), grousers (24 illustrative chevrons), spoked_hub and axle cylinder, sharing center/rotation for wheel parts and size x/z. Set rim and grousers to nearly equal outer diameter and width, hub diameter about 93% of rim. Axis is local Y; rotate all coaxial parts together. tube is a thin open cylinder; ring is thick. Only wheel_rim and grousers accept optional damage: up to 8 distinct integers 0..23, illustrative sectors only (not measured locations/counts). Use damage only for visible/reported punctures or bends. For an explicitly proposed conditional replacement of damaged wheel structures, damage:[] in edits illustrates an undamaged candidate. Never imply physical repair by shrinking scratches or deleting unsupported damage. Use a few relevant stages in logical repair order, operation one of inspect, adjust, replace, repair. Inspect has no edits. Replace means conditional approved replacement, not a claim that it works; include only actually replaced IDs in edits or targets. Each part must use the EXACT enum shape names above; never add shape names. Required part keys id,name,shape,size,position,rotation,evidence,note; three-number arrays only. Omit damage entirely for other shapes. For wheel_rim/grousers, damage:[1,4] is an example of valid illustrative integer sectors; undamaged damage:[]; never use strings or objects. For a replacement stage, edits:[{\"id\":\"actual_part_id\",\"damage\":[]}] is valid only for a wheel_rim or grousers part. Use EXACT operation values. Every step includes nonempty title, action, verify and targets existing IDs. For each stage give procedure: 2-3 concise ordered actions from isolation/inspection through the proposed correction; verify separately with a measurable acceptance criterion from the real specification, not invented values. Distinguish inspection, simulated motion and acceptance testing. Avoid detailed safety-critical repair instructions from photos; follow approved procedures and qualified review. For general scene requests use these same shapes and procedure fields.
 """
 SYSTEM += SCENE_GEOMETRY
 SCENE_SYSTEM += SCENE_GEOMETRY
@@ -66,7 +66,8 @@ def request_messages(data):
     if want_scene and data.get("image") is not None:
         out[0]["content"]=SCENE_SYSTEM
     elif want_scene:
-        out[0]["content"] += "\nUser explicitly requests 3D diagnosis: include a compact assembly for an identifiable relevant mechanical product; link each proposed issue to existing part IDs. Keep 4-7 parts and 2-3 short steps if space is limited. If evidence is insufficient, return assembly null and explain why. Never substitute a benchmark."
+        out[0]["content"] = SCENE_SYSTEM.replace("First identify the actual photographed mechanical product.", "Identify the mechanical product from the user's description; there is NO source image. Mark all part evidence user_stated or hypothetical, and step evidence reported or suspected.").replace("For recognizable relevant equipment", "For identifiable equipment")
+        out[0]["content"] += "\nFor a text-only request, do not claim any photographed observation. Never substitute a benchmark. For calculation, exact drawing, or non-scene questions, do not force an assembly; return answer plus drawing/tool as appropriate. " + "\n".join(SYSTEM.splitlines()[2:4])
     image=data.get("image")
     if image is not None:
         check_image(image)
@@ -90,7 +91,9 @@ def normalize(raw, has_image=False):
     assembly=normalize_assembly(raw.get("assembly"))
     if assembly is None and isinstance(raw.get("assembly"),dict):
         assembly=recover_scene(raw["assembly"])
-    notice="The proposed 3D scene did not pass validation. No new geometry was generated." if raw.get("assembly") is not None and assembly is None else "Some invalid correction stages were omitted. Geometry is conceptual." if assembly and assembly.get("partial") else ""
+    notice="The proposed 3D scene did not pass validation. No new geometry was generated." if raw.get("assembly") is not None and assembly is None else "Partial conceptual scene: invalid components or correction stages were omitted. Refer to the written answer and verify independently." if assembly and assembly.get("partial") else ""
+    if notice and isinstance(raw.get("assembly"),dict):
+        print("MFG scene validation: "+json.dumps(scene_summary(raw["assembly"]),separators=(",",":")),flush=True)
     if assembly and not has_image:
         for p in assembly["parts"]:
             if p["evidence"]=="visible": p["evidence"]="hypothetical"
@@ -178,7 +181,24 @@ def infer(messages, probe=False):
         return 200,{**out,"provider_limits":limits}
     try:
         result,limits=call(messages,True,25)
-        out=normalize(json.loads(result["choices"][0]["message"]["content"]),has_image=has_image)
+        raw=json.loads(result["choices"][0]["message"]["content"])
+        out=normalize(raw,has_image=has_image)
+        # One extra structured attempt only for an explicitly requested malformed scene.
+        # Keep the original answer/validated prefix if retry fails, including quota errors.
+        scene=out.get("assembly")
+        remaining=48-(time.monotonic()-started)
+        if "User explicitly requests 3D diagnosis" in messages[0]["content"] and isinstance(raw.get("assembly"),dict) and (not scene or scene.get("partial") and len(scene["steps"])<2) and remaining>=8:
+            revised=[{"role":"system","content":messages[0]["content"]+"\nThe previous scene failed strict schema validation. Return a fresh, compact scene using 3-5 parts and 1-3 complete stages. Use only allowed shape and evidence values, valid 3-number vectors, unique simple IDs and existing targets. Omit unsupported optional features. For an inspection, use operation inspect and edits []. For a conditional replacement, use only valid existing part IDs; do not guess new geometry. Include a concise answer. Do not repeat invalid keys."},*messages[1:]]
+            def quality(x):
+                a=x.get("assembly")
+                return (0,0,0) if not a else (len(a["steps"]),int(not a.get("partial")),len(a["parts"]))
+            try:
+                retry_result,retry_limits=call(revised,True,min(20,remaining))
+                candidate=normalize(json.loads(retry_result["choices"][0]["message"]["content"]),has_image=has_image)
+                if quality(candidate)>quality(out):return finish(candidate,retry_result,retry_limits)
+            except urllib.error.HTTPError as exc:
+                failure(exc)  # updates provider cooldown on 429, does not retry again
+            except (OSError,ValueError,KeyError,IndexError,TypeError):pass
         return finish(out,result,limits)
     except urllib.error.HTTPError as exc:
         status,err=failure(exc)
